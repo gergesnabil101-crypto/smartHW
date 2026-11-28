@@ -1,6 +1,16 @@
-# نقطة استئناف المشروع — 2026-11-26
+# نقطة استئناف المشروع — 2026-11-28
 
-## 🚀 الحالة الحالية
+## 🚀 الحالة الحالية (آخر تحديث: 28 نوفمبر)
+
+- **إصدار internal testing شغال** — المدرسون ينزّلونه من رابط الاختبار (يحتاج إيميلاتهم في قايمة المختبِرين)
+- **١٠ منتجات اشتراك اتعملوا يدوياً على Play Console** — IDs بصيغة صغيرة `token_1m`…`pro_token_10m` + خطة `monthly` + أسعار ٢٠٠/٢٥٠ للمليون
+- **SHA-1 توقيع جوجل اتسجّل في Firebase** (`6b85f807...` — المفتاح الكلاسيكي من App integrity)
+- **⚠️ درس مهم — fingerprint runtime**: حقل `extra` في app.json **بيدخل في حساب الـ fingerprint**. أي تعديل عليه = runtimeVersion جديد = التحديثات OTA مابتوصلش للبنايات القديمة! عشان كده `googleWebClientId` اتحط كـ **EAS env var** (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` على بيئتي production+preview) — بيتحقن في الحزمة بدون تغيير البصمة. القاعدة: **متحطش حاجة جديدة في `extra` إلا لو ناوي تعمل بناية جديدة** — القيم المتغيرة ليها EAS env vars (بيئات eas.json اتظبطت `"environment"` لكل profile)
+- **OTA publish يعمل هكذا**: `eas update --environment <بيئة> --platform android --branch <فرع> --message "..."` — `--platform=all` بيفشل (react-native-web مش متسطّب) — و`eas` متسطّب جلوبال (`eas` مباشرة مش npx — npx بيعلّق على الجهاز ده)
+- **Play Developer API اتخلى عنه** — صفحة API access مش لاقيها المستخدم؛ المنتجات اتعملت يدوياً
+- **الباقي**: دخول جوجل يتجرّب بعد وصول OTA `858321de` → لو اشتغل → ترقية للإصدار العلني
+
+## 📋 2026-11-26 — الحالة السابقة
 
 - **🎉 أول إصدار على Google Play اتقبل**: إصدار `1.0.0` (versionCode **7**) على **internal testing** — التطبيق `com.gergesnabil.mosahah` في إدخال Play Console **الجديد** (القديم اتمسح — كان محجوز على اسم غلط `com.gergesnabil101.mosahah`)
 - **السيرفر منشور**: revision `mosahah-api-00018-cpg`
