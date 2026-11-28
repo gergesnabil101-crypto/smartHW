@@ -15,7 +15,7 @@ import { Button } from '../components/Button';
 import { Loading } from '../components/Feedback';
 import { colors, radius, typography } from '../theme';
 
-const SUPPORT_PHONE = '201063124503';
+const SUPPORT_PHONE = '201223819680';
 const MAX_RECEIPT_CHARS = 2_900_000;
 // 'iap' = Google Play Billing only (store-compliant). 'manual' = receipt upload
 // flow used on the web. Controlled via expo.extra.paymentsMode in app.json.
