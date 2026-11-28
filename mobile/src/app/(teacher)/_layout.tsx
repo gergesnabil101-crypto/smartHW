@@ -1,6 +1,7 @@
 import React from 'react';
 import { Tabs, Redirect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../store/AuthContext';
 import { useLang } from '../../i18n';
 import { Loading } from '../../components/Feedback';
@@ -10,6 +11,7 @@ import { colors } from '../../theme';
 export default function TeacherLayout() {
   const { initialized, user } = useAuth();
   const { t } = useLang();
+  const insets = useSafeAreaInsets();
 
   if (!initialized) {
     return (
@@ -25,7 +27,7 @@ export default function TeacherLayout() {
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.borderSoft, borderTopWidth: 1, elevation: 8, shadowOpacity: 0.06, shadowRadius: 12, height: 62, paddingBottom: 8, paddingTop: 6 },
+        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.borderSoft, borderTopWidth: 1, elevation: 8, shadowOpacity: 0.06, shadowRadius: 12, height: 62 + insets.bottom, paddingBottom: 8 + insets.bottom, paddingTop: 6 },
         headerStyle: { backgroundColor: colors.surface, elevation: 0, shadowOpacity: 0, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
         headerTitleAlign: 'center',
         headerTitleStyle: { fontWeight: '800', fontSize: 17 },
