@@ -107,7 +107,7 @@ export default function AdminNotificationsScreen() {
       await load();
       Alert.alert('تم الإرسال ✅', 'وصل الإشعار للطلاب المستهدفين.');
     } catch (e: any) {
-      Alert.alert('فشل الإرسال', e?.message || 'حاول مرة أخرى.');
+      Alert.alert('فشل الإرسال', (e?.code ? e.code + ' — ' : '') + (e?.message || 'حاول مرة أخرى.'));
     } finally {
       setSending(false);
     }

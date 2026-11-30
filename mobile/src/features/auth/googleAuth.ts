@@ -1,7 +1,10 @@
 import Constants from 'expo-constants';
-import { GoogleAuthProvider, signInWithCredential, getAdditionalUserInfo } from 'firebase/auth';
+import { Linking } from 'react-native';
+import { GoogleAuthProvider, signInWithCredential, signInWithCustomToken, getAdditionalUserInfo, type UserCredential } from 'firebase/auth';
 import { auth } from '../../lib/firebase';
+import { firebaseConfig } from '../../lib/firebaseConfig';
 import { api } from '../../lib/api';
+import { API_BASE_URL } from '../../config';
 
 /**
  * Google Sign-In (native) — @react-native-google-signin/google-signin.
@@ -60,29 +63,68 @@ export async function signInWithGoogleAccount(): Promise<GoogleSignInResult> {
 
     const cred = GoogleAuthProvider.credential(idToken);
     const result = await signInWithCredential(auth, cred);
-    await api.post('/api/auth/sync-claims').catch(() => null);
-
-    // First Google sign-in for this account → create the teacher profile
-    // (register-profile is idempotent: it merges, never wipes subscription data).
-    if (getAdditionalUserInfo(result)?.isNewUser) {
-      const name = result.user.displayName || '';
-      const email = result.user.email || '';
-      await api
-        .post('/api/auth/register-profile', { name, email, phone: '', subject: '', grade_level: [] })
-        .catch(() => null);
-      await api.post('/api/admin/notify-registration', { name, email }).catch(() => null);
-    }
+    await finishGoogleSignIn(result);
     return 'ok';
   } catch (e: any) {
     const code = String(e?.code || '');
     if (code === statusCodes.SIGN_IN_CANCELLED || code === '5') return 'cancelled';
     if (code === statusCodes.IN_PROGRESS) throw new Error('جاري تسجيل الدخول بالفعل — انتظر لحظة.');
-    if (code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-      throw new Error('خدمات Google Play غير متاحة على هذا الجهاز.');
-    }
-    if (code === 'DEVELOPER_ERROR' || code === '10') {
-      throw new Error('إعداد تسجيل الدخول بجوجل غير مكتمل (OAuth client / SHA-1) — راجع إعدادات المشروع.');
-    }
-    throw new Error(e?.message || 'تعذر تسجيل الدخول بحساب جوجل.');
+    // Any other native-side failure (DEVELOPER_ERROR / missing OAuth client for
+    // the signing cert / Play Services issues) → fall back to the hosted web
+    // OAuth flow, which does not depend on the app's signing certificate at all.
+    return signInWithGoogleWeb();
   }
+}
+
+async function finishGoogleSignIn(result: UserCredential) {
+  await api.post('/api/auth/sync-claims').catch(() => null);
+
+  // First Google sign-in for this account → create the teacher profile
+  // (register-profile is idempotent: it merges, never wipes subscription data).
+  if (getAdditionalUserInfo(result)?.isNewUser) {
+    const name = result.user.displayName || '';
+    const email = result.user.email || '';
+    await api
+      .post('/api/auth/register-profile', { name, email, phone: '', subject: '', grade_level: [] })
+      .catch(() => null);
+    await api.post('/api/admin/notify-registration', { name, email }).catch(() => null);
+  }
+}
+
+/**
+ * Server-bridged web OAuth fallback: opens the hosted sign-in page (on the
+ * Firebase auth domain — no Android cert requirements), the page completes a
+ * web Google sign-in and posts the Firebase ID token to the API, which mints a
+ * custom token. The app polls for it and redeems it with signInWithCustomToken.
+ */
+export async function signInWithGoogleWeb(): Promise<GoogleSignInResult> {
+  const session =
+    Date.now().toString(36) +
+    Math.random().toString(36).slice(2, 12) +
+    Math.random().toString(36).slice(2, 12);
+  const page = `https://${firebaseConfig.authDomain}/auth.html?session=${encodeURIComponent(session)}`;
+  const canOpen = await Linking.canOpenURL(page).catch(() => true);
+  if (!canOpen) throw new Error('تعذر فتح المتصفح لإتمام تسجيل الدخول.');
+  await Linking.openURL(page);
+
+  // Poll until the web flow posts a session token. Timers pause while the app
+  // is backgrounded; the loop resumes on return and picks up the token.
+  const deadline = Date.now() + 5 * 60 * 1000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 2500));
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/api/auth/mobile-google-session?session=${encodeURIComponent(session)}`
+      );
+      const j = await res.json().catch(() => ({}));
+      if (j?.ready && j?.customToken) {
+        const result = await signInWithCustomToken(auth, j.customToken);
+        await finishGoogleSignIn(result);
+        return 'ok';
+      }
+    } catch {
+      /* transient poll failure — keep polling */
+    }
+  }
+  throw new Error('لم يكتمل تسجيل الدخول في المتصفح — ارجع للتطبيق وحاول مرة أخرى.');
 }

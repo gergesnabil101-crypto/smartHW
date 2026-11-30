@@ -27,3 +27,4 @@ nul
 __pycache__/
 data/
 _*.cjs
+.firebase/

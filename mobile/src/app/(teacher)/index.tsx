@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, onSnapshot } from 'firebase/firestore';
 import { Screen } from '../../components/Screen';
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
@@ -53,25 +53,30 @@ export default function DashboardScreen() {
   }, []);
 
   // Notifications addressed to teachers (broadcast 'teachers' or direct 'teacher_direct' to me)
-  const loadNotifs = useCallback(async () => {
-    try {
-      const snap = await getDocs(collection(db, 'notifications'));
-      const meName = String(profile?.name || user?.displayName || '').trim();
-      const meEmail = String(user?.email || '').trim().toLowerCase();
-      const list: TeacherNotif[] = [];
-      snap.forEach((d) => {
-        const n = { id: d.id, ...(d.data() as any) } as TeacherNotif;
-        const v = String(n.targetValue || '').trim();
-        if (n.targetType === 'teachers') list.push(n);
-        else if (n.targetType === 'teacher_direct' && (v === meName || v.toLowerCase() === meEmail)) list.push(n);
-      });
-      list.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
-      const raw = await AsyncStorage.getItem(DISMISSED_KEY).catch(() => null);
-      const done = new Set<string>(raw ? JSON.parse(raw) : []);
-      setDismissed(done);
-      setTeacherNotifs(list.filter((n) => !done.has(n.id)));
-    } catch { /* notifications are best-effort */ }
-  }, [user?.uid, profile?.name]);
+  // — live via onSnapshot so broadcasts appear without reopening the app.
+  useEffect(() => {
+    const meName = String(profile?.name || user?.displayName || '').trim();
+    const meEmail = String(user?.email || '').trim().toLowerCase();
+    const unsub = onSnapshot(
+      collection(db, 'notifications'),
+      async (snap) => {
+        const list: TeacherNotif[] = [];
+        snap.forEach((d) => {
+          const n = { id: d.id, ...(d.data() as any) } as TeacherNotif;
+          const v = String(n.targetValue || '').trim();
+          if (n.targetType === 'teachers') list.push(n);
+          else if (n.targetType === 'teacher_direct' && (v === meName || v.toLowerCase() === meEmail)) list.push(n);
+        });
+        list.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+        const raw = await AsyncStorage.getItem(DISMISSED_KEY).catch(() => null);
+        const done = new Set<string>(raw ? JSON.parse(raw) : []);
+        setDismissed(done);
+        setTeacherNotifs(list.filter((n) => !done.has(n.id)));
+      },
+      () => { /* notifications are best-effort */ }
+    );
+    return unsub;
+  }, [user?.uid, profile?.name, user?.displayName, user?.email]);
 
   const dismissNotif = async (id: string) => {
     const next = new Set(dismissed);
@@ -82,7 +87,6 @@ export default function DashboardScreen() {
   };
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { loadNotifs(); }, [loadNotifs]);
 
   const onRefresh = async () => {
     setRefreshing(true);

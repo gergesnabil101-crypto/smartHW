@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, onSnapshot } from 'firebase/firestore';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as ScreenCapture from 'expo-screen-capture';
@@ -57,13 +57,14 @@ export default function TakeQuizScreen() {
       .catch((e) => setLoadError(e?.message || 'تعذر تحميل الاختبار.'));
   }, [id]);
 
-  // Platform announcements for students — filtered exactly like the legacy web take-intro view
+  // Platform announcements for students — live via onSnapshot so broadcasts
+  // appear without reopening the quiz (same filter as the legacy web view).
   useEffect(() => {
     if (!quiz) return;
-    (async () => {
-      try {
-        const snap = await getDocs(collection(db, 'notifications'));
-        const grade = Array.isArray(quiz.grade_level) ? quiz.grade_level[0] : quiz.grade_level;
+    const grade = Array.isArray(quiz.grade_level) ? quiz.grade_level[0] : quiz.grade_level;
+    const unsub = onSnapshot(
+      collection(db, 'notifications'),
+      (snap) => {
         const list: Notif[] = [];
         snap.forEach((d) => {
           const n = { id: d.id, ...(d.data() as any) } as Notif;
@@ -77,8 +78,10 @@ export default function TakeQuizScreen() {
         });
         list.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
         setNotifs(list);
-      } catch { /* announcements are best-effort */ }
-    })();
+      },
+      () => { /* announcements are best-effort */ }
+    );
+    return unsub;
   }, [quiz]);
 
   const timeLimitMin = useMemo(() => (quiz?.time_limit ? Number(quiz.time_limit) : null), [quiz]);

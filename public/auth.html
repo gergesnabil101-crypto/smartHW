@@ -1,0 +1,64 @@
+<!doctype html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>تسجيل الدخول — مصحح الواجبات الذكي</title>
+<style>
+body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#0f172a;color:#e2e8f0;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
+.card{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:28px;max-width:380px;width:88%;text-align:center}
+h1{font-size:18px;margin:0 0 6px}
+p{font-size:14px;color:#94a3b8;line-height:1.7;margin:8px 0}
+button,.btn{display:block;width:100%;padding:14px;border-radius:10px;border:0;background:#4f46e5;color:#fff;font-size:16px;font-weight:700;cursor:pointer;margin-top:16px;text-decoration:none;box-sizing:border-box}
+.btn{background:#059669}
+.err{color:#fca5a5;font-size:12px;white-space:pre-wrap;word-break:break-all;text-align:left;direction:ltr}
+.spin{display:inline-block;width:16px;height:16px;border:3px solid #334155;border-top-color:#818cf8;border-radius:50%;animation:s 1s linear infinite;vertical-align:middle;margin-left:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>📝 مصحح الواجبات الذكي</h1>
+  <p id="msg"><span class="spin"></span> جاري تجهيز تسجيل الدخول…</p>
+  <button id="go" style="display:none">المتابعة بحساب Google</button>
+  <a class="btn" id="back" style="display:none" href="#">✅ العودة إلى التطبيق</a>
+  <p class="err" id="err"></p>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script>
+var API='https://mosahah-api-609470896445.europe-west1.run.app';
+var cfg={apiKey:'AIzaSyAb63N0TnxOXHHRCQ7h1gV5NfUJ2zoHGYk',authDomain:'gen-lang-client-0552360485.firebaseapp.com',projectId:'gen-lang-client-0552360485',appId:'1:609470896445:web:e7ea401f99ad040e460d54'};
+var qs=new URLSearchParams(location.search);
+var session=qs.get('session')||sessionStorage.getItem('gsession')||'';
+if(session){try{sessionStorage.setItem('gsession',session)}catch(e){}}
+var msg=document.getElementById('msg'),go=document.getElementById('go'),back=document.getElementById('back'),err=document.getElementById('err');
+function fail(t){msg.textContent='تعذّر تسجيل الدخول — جرّب مرة أخرى';err.textContent=String(t||'');go.style.display='block';go.textContent='إعادة المحاولة'}
+function done(){msg.textContent='تم تسجيل الدخول بنجاح! ارجع إلى التطبيق الآن.';back.href='mosahah://auth-done?session='+encodeURIComponent(session);back.style.display='block';try{setTimeout(function(){location.href=back.href},600)}catch(e){}}
+function postToken(user){
+  user.getIdToken().then(function(tok){
+    fetch(API+'/api/auth/mobile-google-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session:session,idToken:tok})})
+      .then(function(r){if(r.ok){done()}else{fail('server '+r.status)}})
+      .catch(function(e){fail('network: '+e.message)});
+  }).catch(function(e){fail(e.code||e.message)});
+}
+go.addEventListener('click',function(){
+  err.textContent='';msg.innerHTML='<span class="spin"></span> جاري التحويل إلى جوجل…';
+  firebase.auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider())
+    .catch(function(e){fail(e.code||e.message)});
+});
+try{
+  firebase.initializeApp(cfg);
+  var auth=firebase.auth();
+  if(!session){fail('missing session — افتح الصفحة من داخل التطبيق')}
+  else{
+    auth.getRedirectResult().then(function(r){
+      var u=(r&&r.user)||auth.currentUser;
+      if(u){msg.innerHTML='<span class="spin"></span> جاري إكمال الدخول…';postToken(u)}
+      else{msg.textContent='سجّل الدخول بحساب جوجل لإكمال الدخول إلى التطبيق';go.style.display='block'}
+    }).catch(function(e){fail(e.code||e.message)});
+  }
+}catch(e){fail(e.message)}
+</script>
+</body>
+</html>

@@ -7,7 +7,7 @@ import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { useAuth } from '../../store/AuthContext';
 import { useLang } from '../../i18n';
-import { GOOGLE_SIGNIN_ENABLED, signInWithGoogleAccount } from '../../features/auth/googleAuth';
+import { GOOGLE_SIGNIN_ENABLED, signInWithGoogleAccount, signInWithGoogleWeb } from '../../features/auth/googleAuth';
 import { colors, radius, shadows, typography } from '../../theme';
 
 function friendlyAuthError(code?: string): string {
@@ -65,16 +65,11 @@ export default function LoginScreen() {
 
   const signInGoogle = async () => {
     setError('');
-    if (!GOOGLE_SIGNIN_ENABLED) {
-      Alert.alert(
-        'تسجيل الدخول بجوجل',
-        'خيار الدخول بحساب جوجل يعمل على النسخة المثبتة من التطبيق — وليس داخل Expo Go.'
-      );
-      return;
-    }
     setGoogleLoading(true);
     try {
-      const r = await signInWithGoogleAccount();
+      // Native GMS picker when available; otherwise (Expo Go, missing
+      // webClientId, or any native failure) the web bridge handles sign-in.
+      const r = GOOGLE_SIGNIN_ENABLED ? await signInWithGoogleAccount() : await signInWithGoogleWeb();
       if (r === 'ok') router.replace('/(teacher)');
     } catch (e: any) {
       setError(e?.message || 'تعذر تسجيل الدخول بحساب جوجل.');

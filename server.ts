@@ -3651,6 +3651,67 @@ ${reqPoints ? `عدد النقاط المطلوبة للإجابة: ${reqPoints}
     }
   });
 
+  // --- Mobile Google sign-in bridge ---
+  // The hosted auth page (on the project's firebaseapp.com domain) completes a
+  // web-based Google sign-in and posts the resulting Firebase ID token here.
+  // We verify it and mint a custom token which the app redeems via
+  // signInWithCustomToken — fully bypassing the Android signing-certificate
+  // requirements that break native GMS sign-in on store builds.
+  // Session docs live in Firestore so the flow works across instances.
+  const MOBILE_AUTH_SESSION_TTL_MS = 10 * 60 * 1000;
+  const mobileAuthCors = (res: any) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  };
+  app.options('/api/auth/mobile-google-session', (req: any, res: any) => {
+    mobileAuthCors(res);
+    res.status(204).end();
+  });
+  app.post('/api/auth/mobile-google-session', async (req: any, res: any) => {
+    mobileAuthCors(res);
+    try {
+      const { session, idToken } = req.body || {};
+      if (typeof session !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(session)) {
+        return res.status(400).json({ error: 'invalid_session' });
+      }
+      if (typeof idToken !== 'string' || !idToken) {
+        return res.status(400).json({ error: 'missing_id_token' });
+      }
+      const decoded = await adminAuth.verifyIdToken(idToken);
+      const customToken = await adminAuth.createCustomToken(decoded.uid);
+      await adminDb.collection('mobile_auth_sessions').doc(session).set({
+        customToken,
+        createdAt: Date.now(),
+        consumed: false,
+      });
+      res.json({ ok: true });
+    } catch (e: any) {
+      console.error('mobile-google-session POST failed:', e?.message);
+      res.status(401).json({ error: 'verify_failed' });
+    }
+  });
+  app.get('/api/auth/mobile-google-session', async (req: any, res: any) => {
+    mobileAuthCors(res);
+    try {
+      const session = String(req.query.session || '');
+      if (!/^[A-Za-z0-9_-]{8,128}$/.test(session)) {
+        return res.status(400).json({ error: 'invalid_session' });
+      }
+      const ref = adminDb.collection('mobile_auth_sessions').doc(session);
+      const snap = await ref.get();
+      if (!snap.exists) return res.json({ ready: false });
+      const data = snap.data() as any;
+      const fresh = Date.now() - Number(data?.createdAt || 0) < MOBILE_AUTH_SESSION_TTL_MS;
+      if (!fresh || data?.consumed || !data?.customToken) return res.json({ ready: false });
+      await ref.update({ consumed: true }).catch(() => null);
+      res.json({ ready: true, customToken: data.customToken });
+    } catch (e: any) {
+      console.error('mobile-google-session GET failed:', e?.message);
+      res.status(500).json({ error: 'server_error' });
+    }
+  });
+
   // --- Sync Firebase Custom Claims based on Firestore Document ---
   app.post('/api/auth/sync-claims', authenticateFirebaseUser, async (req: any, res: any) => {
     try {
