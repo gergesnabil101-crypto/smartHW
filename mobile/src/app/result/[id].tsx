@@ -143,13 +143,13 @@ export default function ResultDetailScreen() {
   };
 
   if (initialized && !user) return <Redirect href="/(auth)/login" />;
-  if (error) return <Screen><ErrorState message={error} onRetry={load} /></Screen>;
-  if (!result) return <Screen><Loading text="جاري تحميل النتيجة..." /></Screen>;
+  if (error) return <Screen edges={['left','right','bottom']}><ErrorState message={error} onRetry={load} /></Screen>;
+  if (!result) return <Screen edges={['left','right','bottom']}><Loading text="جاري تحميل النتيجة..." /></Screen>;
 
   const answers = (result.student_answers || result.answers || {}) as Record<string, unknown>;
 
   return (
-    <Screen>
+    <Screen edges={['left','right','bottom']}>
       <Card>
         <Text style={typography.h2}>{result.student_name}</Text>
         <Text style={typography.bodySecondary}>{result.quiz_title || quiz?.title || ''}</Text>

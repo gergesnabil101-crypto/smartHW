@@ -108,12 +108,12 @@ export default function AdminRequestsScreen() {
 
   if (initialized && !user) return <Redirect href="/(auth)/login" />;
   if (requests === null && !error) {
-    return <Screen><Loading text="جاري تحميل الطلبات..." /></Screen>;
+    return <Screen edges={['left','right','bottom']}><Loading text="جاري تحميل الطلبات..." /></Screen>;
   }
   // Gate AFTER data resolves — profile may still be loading on cold start.
   // Non-admins also fail the Firestore rules query, so they land on the error state anyway.
   if (initialized && user && !isAdmin && requests !== null && !error) {
-    return <Screen><ErrorState message="غير مصرح — هذه الصفحة متاحة لمديري المنصة فقط." /></Screen>;
+    return <Screen edges={['left','right','bottom']}><ErrorState message="غير مصرح — هذه الصفحة متاحة لمديري المنصة فقط." /></Screen>;
   }
 
   return (

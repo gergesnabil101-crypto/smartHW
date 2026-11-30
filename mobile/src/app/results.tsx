@@ -214,12 +214,12 @@ export default function ResultsScreen() {
   };
 
   if (!initialized) {
-    return <Screen><Loading text="جاري التحميل..." /></Screen>;
+    return <Screen edges={['left','right','bottom']}><Loading text="جاري التحميل..." /></Screen>;
   }
   if (!user) return <Redirect href="/(auth)/login" />;
 
   if (results === null && !error) {
-    return <Screen><Loading text="جاري تحميل النتائج..." /></Screen>;
+    return <Screen edges={['left','right','bottom']}><Loading text="جاري تحميل النتائج..." /></Screen>;
   }
 
   return (

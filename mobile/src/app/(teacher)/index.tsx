@@ -1,15 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { collection, onSnapshot } from 'firebase/firestore';
 import { Screen } from '../../components/Screen';
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { Loading, EmptyState, ErrorState } from '../../components/Feedback';
 import { listMyQuizzes, listFolders, createFolder, deleteQuiz, deleteFolder, saveQuiz } from '../../lib/services';
-import { db } from '../../lib/firebase';
 import { useAuth } from '../../store/AuthContext';
 import { useLang } from '../../i18n';
 import { ShareSheet } from '../../features/quizzes/ShareSheet';
@@ -17,16 +14,11 @@ import { API_BASE_URL } from '../../config';
 import type { Quiz, Folder } from '../../types';
 import { colors, radius, typography } from '../../theme';
 
-const DISMISSED_KEY = 'teacher_notif_dismissed';
-interface TeacherNotif { id: string; title: string; message: string; targetType?: string; targetValue?: string; created_at?: string }
-
 export default function DashboardScreen() {
   const router = useRouter();
   const { user, profile, refreshProfile } = useAuth();
   const { t } = useLang();
   const [quizzes, setQuizzes] = useState<Quiz[] | null>(null);
-  const [teacherNotifs, setTeacherNotifs] = useState<TeacherNotif[]>([]);
-  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [folders, setFolders] = useState<Folder[]>([]);
   const [activeFolder, setActiveFolder] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -51,40 +43,6 @@ export default function DashboardScreen() {
       setQuizzes([]);
     }
   }, []);
-
-  // Notifications addressed to teachers (broadcast 'teachers' or direct 'teacher_direct' to me)
-  // — live via onSnapshot so broadcasts appear without reopening the app.
-  useEffect(() => {
-    const meName = String(profile?.name || user?.displayName || '').trim();
-    const meEmail = String(user?.email || '').trim().toLowerCase();
-    const unsub = onSnapshot(
-      collection(db, 'notifications'),
-      async (snap) => {
-        const list: TeacherNotif[] = [];
-        snap.forEach((d) => {
-          const n = { id: d.id, ...(d.data() as any) } as TeacherNotif;
-          const v = String(n.targetValue || '').trim();
-          if (n.targetType === 'teachers') list.push(n);
-          else if (n.targetType === 'teacher_direct' && (v === meName || v.toLowerCase() === meEmail)) list.push(n);
-        });
-        list.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
-        const raw = await AsyncStorage.getItem(DISMISSED_KEY).catch(() => null);
-        const done = new Set<string>(raw ? JSON.parse(raw) : []);
-        setDismissed(done);
-        setTeacherNotifs(list.filter((n) => !done.has(n.id)));
-      },
-      () => { /* notifications are best-effort */ }
-    );
-    return unsub;
-  }, [user?.uid, profile?.name, user?.displayName, user?.email]);
-
-  const dismissNotif = async (id: string) => {
-    const next = new Set(dismissed);
-    next.add(id);
-    setDismissed(next);
-    setTeacherNotifs((l) => l.filter((n) => n.id !== id));
-    await AsyncStorage.setItem(DISMISSED_KEY, JSON.stringify(Array.from(next))).catch(() => null);
-  };
 
   useEffect(() => { load(); }, [load]);
 
@@ -183,11 +141,11 @@ export default function DashboardScreen() {
   };
 
   if (quizzes === null && !error) {
-    return <Screen edges={['top', 'left', 'right']}><Loading text={t('loadingQuizzes')} /></Screen>;
+    return <Screen edges={['left', 'right']}><Loading text={t('loadingQuizzes')} /></Screen>;
   }
 
   return (
-    <Screen scroll={false} edges={['top', 'left', 'right']}>
+    <Screen scroll={false} edges={['left', 'right']}>
       {/* Quiz search */}
       <View style={styles.searchWrap}>
         <Input placeholder={t('searchQuiz')} value={quizSearch} onChangeText={setQuizSearch} />
@@ -226,24 +184,6 @@ export default function DashboardScreen() {
         refreshing={refreshing}
         onRefresh={onRefresh}
         contentContainerStyle={styles.list}
-        ListHeaderComponent={
-          teacherNotifs.length ? (
-            <View style={{ marginBottom: 10, gap: 8 }}>
-              {teacherNotifs.map((n) => (
-                <View key={n.id} style={styles.notifCard}>
-                  <View style={{ flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={styles.notifTitle}>🔔 {n.title}</Text>
-                    <Pressable onPress={() => dismissNotif(n.id)} hitSlop={8}>
-                      <Text style={styles.notifClose}>✕</Text>
-                    </Pressable>
-                  </View>
-                  <Text style={styles.notifMsg}>{n.message}</Text>
-                  <Text style={styles.notifMeta}>{t('notifFromAdmin')}{n.created_at ? ` • ${new Date(n.created_at).toLocaleDateString('ar-EG')}` : ''}</Text>
-                </View>
-              ))}
-            </View>
-          ) : undefined
-        }
         ListEmptyComponent={
           <EmptyState
             title={t('noQuizzesYet')}
@@ -386,11 +326,6 @@ const styles = StyleSheet.create({
   modalCard: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 20, gap: 10 },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
   buildTag: { position: 'absolute', bottom: 2, left: 20, fontSize: 9, color: colors.textMuted },
-  notifCard: { backgroundColor: '#b45309', borderRadius: radius.md, padding: 12 },
-  notifTitle: { color: '#fff', fontWeight: '800', fontSize: 14, textAlign: 'right', flex: 1 },
-  notifMsg: { color: '#fef3c7', fontSize: 12, lineHeight: 20, textAlign: 'right', writingDirection: 'rtl', marginTop: 4 },
-  notifMeta: { color: '#fde68a', fontSize: 10, textAlign: 'right', marginTop: 6 },
-  notifClose: { color: '#fff', fontWeight: '800', fontSize: 14, paddingHorizontal: 6 },
   tokenBar: { marginHorizontal: 10, marginBottom: 4, backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 12 },
   tokenBarHead: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
   tokenBarTitle: { fontSize: 13, fontWeight: '800', color: colors.text },

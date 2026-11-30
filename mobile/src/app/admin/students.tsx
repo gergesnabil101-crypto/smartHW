@@ -154,9 +154,9 @@ export default function AdminStudentsScreen() {
   const pickerOptions = pickerFor === 'center' ? unique('center_name') : pickerFor ? unique(pickerFor) : [];
 
   if (initialized && !user) return <Redirect href="/(auth)/login" />;
-  if (students === null && !error) return <Screen><Loading text="جاري تحميل سجلات الطلاب..." /></Screen>;
+  if (students === null && !error) return <Screen edges={['left','right','bottom']}><Loading text="جاري تحميل سجلات الطلاب..." /></Screen>;
   if (initialized && user && !isAdmin && students !== null && !error) {
-    return <Screen><ErrorState message="غير مصرح — هذه الصفحة متاحة لمديري المنصة فقط." /></Screen>;
+    return <Screen edges={['left','right','bottom']}><ErrorState message="غير مصرح — هذه الصفحة متاحة لمديري المنصة فقط." /></Screen>;
   }
 
   return (

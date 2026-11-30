@@ -103,9 +103,9 @@ export default function AdminUsageScreen() {
   useEffect(() => { if (user) load(); }, [user, load]);
 
   if (initialized && !user) return <Redirect href="/(auth)/login" />;
-  if (rows === null && !error) return <Screen><Loading text="جاري تحميل استهلاك اليوم..." /></Screen>;
+  if (rows === null && !error) return <Screen edges={['left','right','bottom']}><Loading text="جاري تحميل استهلاك اليوم..." /></Screen>;
   if (initialized && user && !isAdmin && rows !== null && !error) {
-    return <Screen><ErrorState message="غير مصرح — هذه الصفحة متاحة لمديري المنصة فقط." /></Screen>;
+    return <Screen edges={['left','right','bottom']}><ErrorState message="غير مصرح — هذه الصفحة متاحة لمديري المنصة فقط." /></Screen>;
   }
 
   const fmt = (n: number) => Math.round(n).toLocaleString('en');

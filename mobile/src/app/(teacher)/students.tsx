@@ -208,11 +208,11 @@ export default function StudentsScreen() {
   };
 
   if (students === null && !error) {
-    return <Screen edges={['top', 'left', 'right']}><Loading text="جاري تحميل بيانات الطلاب..." /></Screen>;
+    return <Screen edges={['left', 'right']}><Loading text="جاري تحميل بيانات الطلاب..." /></Screen>;
   }
 
   return (
-    <Screen scroll={false} edges={['top', 'left', 'right']}>
+    <Screen scroll={false} edges={['left', 'right']}>
       <View style={styles.searchWrap}>
         <Input placeholder="ابحث باسم الطالب أو الهاتف أو السنتر/المجموعة..." value={search} onChangeText={setSearch} />
         <Pressable style={styles.selectBox} onPress={() => setCenterPickerOpen(true)}>

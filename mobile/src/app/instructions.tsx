@@ -21,7 +21,7 @@ const Line = ({ children }: { children: string }) => (
 /** Teacher onboarding guide — explains Flash vs Pro, token billing, and expiry rules. */
 export default function InstructionsScreen() {
   return (
-    <Screen>
+    <Screen edges={['left','right','bottom']}>
       <Text style={[typography.h2, styles.title]}>📖 تعليمات استخدام المنصة</Text>
 
       <Section emoji="⚡" title="نظام فلاش (Flash)">

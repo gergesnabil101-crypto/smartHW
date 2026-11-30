@@ -104,11 +104,11 @@ export default function AdminPricingScreen() {
   if (initialized && !user) return <Redirect href="/(auth)/login" />;
   // Gate AFTER the pricing fetch resolves — profile may still be loading on cold start.
   if (initialized && user && !isAdmin && !loading) {
-    return <Screen><ErrorState message="غير مصرح — هذه الصفحة متاحة لمديري المنصة فقط." /></Screen>;
+    return <Screen edges={['left','right','bottom']}><ErrorState message="غير مصرح — هذه الصفحة متاحة لمديري المنصة فقط." /></Screen>;
   }
 
   return (
-    <Screen>
+    <Screen edges={['left','right','bottom']}>
       <Text style={[typography.h2, { marginBottom: 4 }]}>⚙️ إعدادات التسعير</Text>
       <Text style={[typography.caption, styles.hint]}>
         مضاعف التوكنز هو هامش الربح: عدد التوكنز المحتسبة على العميل مقابل كل توكن يستهلكه النموذج فعلياً.

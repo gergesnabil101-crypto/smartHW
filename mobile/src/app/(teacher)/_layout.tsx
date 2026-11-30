@@ -6,6 +6,7 @@ import { useAuth } from '../../store/AuthContext';
 import { useLang } from '../../i18n';
 import { Loading } from '../../components/Feedback';
 import { Screen } from '../../components/Screen';
+import { NotificationBell } from '../../components/NotificationBell';
 import { colors } from '../../theme';
 
 export default function TeacherLayout() {
@@ -31,6 +32,7 @@ export default function TeacherLayout() {
         headerStyle: { backgroundColor: colors.surface, elevation: 0, shadowOpacity: 0, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
         headerTitleAlign: 'center',
         headerTitleStyle: { fontWeight: '800', fontSize: 17 },
+        headerRight: () => <NotificationBell />,
         tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
       }}
     >

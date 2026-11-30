@@ -242,7 +242,7 @@ export default function SubscriptionScreen() {
     return { totalLimit, used, remaining, excess, diffPerMillion, upgradeCost, excessCost, total };
   }, [profile, pricePerMillion]);
 
-  if (!initialized) return <Screen><Loading /></Screen>;
+  if (!initialized) return <Screen edges={['left','right','bottom']}><Loading /></Screen>;
   if (!user) return <Redirect href="/(auth)/login" />;
 
   const pickReceipt = async () => {
@@ -345,7 +345,7 @@ export default function SubscriptionScreen() {
   };
 
   return (
-    <Screen>
+    <Screen edges={['left','right','bottom']}>
       {IAP_AVAILABLE ? (
         <PlayBillingBridge onApi={setIapApi} onPurchaseSuccess={handlePurchaseSuccess} onPurchaseError={handlePurchaseError} />
       ) : null}

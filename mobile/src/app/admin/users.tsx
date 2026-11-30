@@ -253,12 +253,12 @@ export default function AdminUsersScreen() {
   if (initialized && !user) return <Redirect href="/(auth)/login" />;
   if (initialized && user && !isAdmin && users !== null && !error) {
     return (
-      <Screen>
+      <Screen edges={['left','right','bottom']}>
         <EmptyState title="غير مصرح" hint="هذه الصفحة مخصصة لمديري المنصة فقط." />
       </Screen>
     );
   }
-  if (users === null && !error) return <Screen><Loading text="جاري تحميل المستخدمين..." /></Screen>;
+  if (users === null && !error) return <Screen edges={['left','right','bottom']}><Loading text="جاري تحميل المستخدمين..." /></Screen>;
 
   return (
     <Screen scroll={false}>

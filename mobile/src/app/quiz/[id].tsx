@@ -131,8 +131,8 @@ export default function QuizEditorScreen() {
   };
 
   if (initialized && !user) return <Redirect href="/(auth)/login" />;
-  if (loadError) return <Screen><ErrorState message={loadError} onRetry={load} /></Screen>;
-  if (!quiz) return <Screen><Loading text="جاري تحميل الاختبار..." /></Screen>;
+  if (loadError) return <Screen edges={['left','right','bottom']}><ErrorState message={loadError} onRetry={load} /></Screen>;
+  if (!quiz) return <Screen edges={['left','right','bottom']}><Loading text="جاري تحميل الاختبار..." /></Screen>;
 
   return (
     <Screen scroll={false}>
@@ -278,13 +278,13 @@ export default function QuizEditorScreen() {
       />
 
       <Modal visible={!!editing} animationType="slide" onRequestClose={() => setEditing(null)}>
-        <Screen>
+        <Screen edges={['left','right','bottom']}>
           {editing ? <QuestionEditor initial={editing} onSave={upsertQuestion} onCancel={() => setEditing(null)} /> : null}
         </Screen>
       </Modal>
 
       <Modal visible={showAi} animationType="slide" onRequestClose={() => setShowAi(false)}>
-        <Screen>
+        <Screen edges={['left','right','bottom']}>
           <AiGenerateSheet
             subject={quiz.subject}
             onQuestions={(qs) => setQuiz((prev) => prev ? { ...prev, questions: [...prev.questions, ...qs] } : prev)}
