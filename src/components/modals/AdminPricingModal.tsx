@@ -87,7 +87,7 @@ export const AdminPricingModal: React.FC<AdminPricingModalProps> = ({ isOpen, on
       return;
     }
     const prices: Record<string, { monthly?: number; yearly?: number }> = {};
-    for (const [id, v] of Object.entries(planPrices)) {
+    for (const [id, v] of Object.entries(planPrices) as [string, { monthly: string; yearly: string }][]) {
       const m = num(v.monthly);
       const y = num(v.yearly);
       if (!m || !y) {

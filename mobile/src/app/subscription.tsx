@@ -128,8 +128,22 @@ export default function SubscriptionScreen() {
         { text: 'واتساب', onPress: askWhatsApp },
       ]);
     }
+    // When the yearly cycle is selected, pick the product's 'yearly' base plan
+    // (matched by basePlanId or a P1Y billing period). Fall back to the default
+    // offer when the product has no yearly plan configured yet.
+    let subscriptionOffers: { sku: string; offerToken: string }[] | undefined;
+    if (cycle === 'yearly') {
+      const sub = (subscriptions as any[]).find((x) => String(x.id ?? x.productId ?? '') === p.id);
+      const offers: any[] = sub?.subscriptionOfferDetails || sub?.subscriptionOffers || [];
+      const yearly = offers.find((o) =>
+        String(o?.basePlanId || o?.basePlan?.id || '') === 'yearly' ||
+        String(o?.pricingPhases?.pricingPhaseList?.[0]?.billingPeriod || o?.billingPeriod || '') === 'P1Y'
+      );
+      const offerToken = yearly?.offerToken;
+      if (offerToken) subscriptionOffers = [{ sku: p.id, offerToken }];
+    }
     iapApi.requestPurchase({
-      request: { google: { skus: [p.id], obfuscatedAccountId: user?.uid || undefined } },
+      request: { google: { skus: [p.id], subscriptionOffers, obfuscatedAccountId: user?.uid || undefined } },
       type: 'subs',
     }).catch(() => {});
   };

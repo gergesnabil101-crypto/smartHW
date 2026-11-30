@@ -183,11 +183,11 @@ export default function DashboardScreen() {
   };
 
   if (quizzes === null && !error) {
-    return <Screen><Loading text={t('loadingQuizzes')} /></Screen>;
+    return <Screen edges={['top', 'left', 'right']}><Loading text={t('loadingQuizzes')} /></Screen>;
   }
 
   return (
-    <Screen scroll={false}>
+    <Screen scroll={false} edges={['top', 'left', 'right']}>
       {/* Quiz search */}
       <View style={styles.searchWrap}>
         <Input placeholder={t('searchQuiz')} value={quizSearch} onChangeText={setQuizSearch} />
@@ -359,9 +359,9 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  searchWrap: { paddingHorizontal: 16, paddingTop: 8 },
+  searchWrap: { paddingHorizontal: 10, paddingTop: 8 },
   folderRowWrap: { flexShrink: 0, minHeight: 48 },
-  folderRow: { gap: 8, paddingHorizontal: 16, paddingVertical: 10, alignItems: 'center', flexDirection: 'row' },
+  folderRow: { gap: 8, paddingHorizontal: 10, paddingVertical: 10, alignItems: 'center', flexDirection: 'row' },
   folderChip: {
     paddingHorizontal: 16, paddingVertical: 8,
     borderRadius: radius.full, backgroundColor: colors.surface,
@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
   folderChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   folderChipText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
   folderChipTextActive: { color: '#fff' },
-  list: { padding: 16, flexGrow: 1 },
+  list: { padding: 10, flexGrow: 1 },
   quizRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12 },
   titleRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   badgeExpired: { fontSize: 10, fontWeight: '700', color: colors.danger, backgroundColor: colors.dangerSoft, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8 },
@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
   actionDelete: { fontSize: 12, fontWeight: '700', color: colors.danger },
   folderOption: { paddingVertical: 10, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
   deleteText: { color: colors.danger, fontSize: 13, fontWeight: '700' },
-  actions: { flexDirection: 'row', gap: 10, padding: 16, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface },
+  actions: { flexDirection: 'row', gap: 10, paddingHorizontal: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 24 },
   modalCard: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 20, gap: 10 },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
   notifMsg: { color: '#fef3c7', fontSize: 12, lineHeight: 20, textAlign: 'right', writingDirection: 'rtl', marginTop: 4 },
   notifMeta: { color: '#fde68a', fontSize: 10, textAlign: 'right', marginTop: 6 },
   notifClose: { color: '#fff', fontWeight: '800', fontSize: 14, paddingHorizontal: 6 },
-  tokenBar: { marginHorizontal: 16, marginBottom: 4, backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 12 },
+  tokenBar: { marginHorizontal: 10, marginBottom: 4, backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 12 },
   tokenBarHead: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
   tokenBarTitle: { fontSize: 13, fontWeight: '800', color: colors.text },
   tokenBarText: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },

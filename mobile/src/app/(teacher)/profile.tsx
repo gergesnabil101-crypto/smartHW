@@ -93,7 +93,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <Screen>
+    <Screen edges={['top', 'left', 'right']}>
       <Card>
         <Text style={typography.h2}>{profile?.name || user?.displayName || 'معلم'}</Text>
         <Text style={typography.bodySecondary}>{user?.email}</Text>

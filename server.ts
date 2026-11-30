@@ -112,7 +112,8 @@ const getOutputMultiplier = (isPro: boolean): number =>
   Number(isPro ? pricingConfigCache.pro_output_multiplier : pricingConfigCache.flash_output_multiplier)
   || (isPro ? PRICING_DEFAULTS.pro_output_multiplier : PRICING_DEFAULTS.flash_output_multiplier);
 loadPricingConfig(true).catch(() => {});
-setInterval(() => { loadPricingConfig(true).catch(() => {}); }, 60_000).unref();
+const pricingRefreshTimer = setInterval(() => { loadPricingConfig(true).catch(() => {}); }, 60_000);
+(pricingRefreshTimer as unknown as { unref?: () => void }).unref?.();
 
 // Safe SQLite Data Preservation & One-Time Migration to Firestore
 async function preserveAndMigrateSQLite() {
@@ -3712,6 +3713,90 @@ ${reqPoints ? `عدد النقاط المطلوبة للإجابة: ${reqPoints}
     }
   });
 
+  // --- Crop question figures out of an uploaded exam file ---
+  // The AI extractor reports a normalized [ymin, xmin, ymax, xmax] box (0-1000)
+  // per question that references a figure. This endpoint crops those regions
+  // out of the uploaded image — or renders the PDF page first — and returns
+  // ready-to-store JPEG data URLs for Question.image.
+  app.post('/api/images/crop-question-figures', authenticateFirebaseUser, async (req: any, res: any) => {
+    try {
+      const { mimeType, data, regions } = req.body || {};
+      const mt = String(mimeType || '');
+      if (typeof data !== 'string' || !data || data.length > 25_000_000) {
+        return res.status(400).json({ error: 'missing_or_large_data' });
+      }
+      if (!Array.isArray(regions) || regions.length === 0 || regions.length > 30) {
+        return res.status(400).json({ error: 'bad_regions' });
+      }
+      const { Jimp } = await import('jimp');
+
+      const buf = Buffer.from(data, 'base64');
+      const isPdf = mt === 'application/pdf';
+
+      // Cache rendered pages → source images so each PDF page renders once.
+      const pageImgs = new Map<number, any>();
+      const imgForPage = async (page: number) => {
+        const cached = pageImgs.get(page);
+        if (cached) return cached;
+        let img: any;
+        if (isPdf) {
+          const { createCanvas } = await import('@napi-rs/canvas');
+          const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs' as any);
+          const { pathToFileURL } = await import('url');
+          const { join } = await import('path');
+          const doc = await (pdfjs as any).getDocument({
+            data: new Uint8Array(buf),
+            isEvalSupported: false,
+            disableFontFace: true,
+            standardFontDataUrl: pathToFileURL(join(process.cwd(), 'node_modules', 'pdfjs-dist', 'standard_fonts') + '/').href,
+          }).promise;
+          const pg = await doc.getPage(Math.max(1, page));
+          const viewport = pg.getViewport({ scale: 2 });
+          const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+          const ctx = canvas.getContext('2d');
+          const canvasFactory = {
+            create: (w: number, h: number) => {
+              const c = createCanvas(Math.ceil(w), Math.ceil(h));
+              return { canvas: c, context: c.getContext('2d') };
+            },
+            reset: (pair: any, w: number, h: number) => { pair.canvas.width = Math.ceil(w); pair.canvas.height = Math.ceil(h); },
+            destroy: (pair: any) => { pair.canvas.width = 0; pair.canvas.height = 0; pair.canvas = null; pair.context = null; },
+          };
+          await pg.render({ canvasContext: ctx, viewport, canvasFactory } as any).promise;
+          img = await Jimp.read(canvas.toBuffer('image/png'));
+        } else {
+          img = await Jimp.read(buf);
+        }
+        pageImgs.set(page, img);
+        return img;
+      };
+
+      const crops: { key: string; dataUrl: string }[] = [];
+      for (const r of regions) {
+        try {
+          const img = await imgForPage(Number(r?.page) || 1);
+          const W = img.bitmap.width, H = img.bitmap.height;
+          const x = Math.max(0, Math.round((Number(r.xmin) / 1000) * W));
+          const y = Math.max(0, Math.round((Number(r.ymin) / 1000) * H));
+          const w = Math.min(W - x, Math.round(((Number(r.xmax) - Number(r.xmin)) / 1000) * W));
+          const h = Math.min(H - y, Math.round(((Number(r.ymax) - Number(r.ymin)) / 1000) * H));
+          if (w < 10 || h < 10) continue;
+          const region = img.clone().crop({ x, y, w, h });
+          if (w > 900) region.resize({ w: 900 });
+          const out = await region.getBuffer('image/jpeg', { quality: 70 });
+          const dataUrl = `data:image/jpeg;base64,${out.toString('base64')}`;
+          if (dataUrl.length <= 700_000) crops.push({ key: String(r.key), dataUrl });
+        } catch (cropErr: any) {
+          console.warn('crop-question-figures region failed:', cropErr?.message);
+        }
+      }
+      res.json({ crops });
+    } catch (e: any) {
+      console.error('crop-question-figures failed:', e?.message);
+      res.status(500).json({ error: 'crop_failed', message: e?.message });
+    }
+  });
+
   // --- Sync Firebase Custom Claims based on Firestore Document ---
   app.post('/api/auth/sync-claims', authenticateFirebaseUser, async (req: any, res: any) => {
     try {
@@ -4843,14 +4928,16 @@ ${reqPoints ? `عدد النقاط المطلوبة للإجابة: ${reqPoints}
         return res.status(402).json({ error: 'الاشتراك غير نشط لدى Google Play.', state });
       }
       const endDate = new Date(tokenData?.lineItems?.[0]?.expiryTime || Date.now() + 30 * 864e5);
+      const basePlanId = String(tokenData?.lineItems?.[0]?.offerDetails?.basePlanId || '');
+      const isYearly = basePlanId === 'yearly';
       const todayStr = new Date().toISOString().split('T')[0];
       await adminDb.collection('users').doc(req.user.uid).set({
         subscription_status: 'active',
         subscription_type: `play_${productId}`,
-        custom_tokens_millions: plan.millions,
+        custom_tokens_millions: plan.millions * (isYearly ? 12 : 1),
         preferred_ai_model: plan.pro ? 'gemini_pro' : 'gemini_flash',
         subscription_end_date: endDate.toISOString(),
-        billing_cycle: 'monthly',
+        billing_cycle: isYearly ? 'yearly' : 'monthly',
         billing_source: 'google_play',
         play_product_id: String(productId),
         tokens_used: 0,

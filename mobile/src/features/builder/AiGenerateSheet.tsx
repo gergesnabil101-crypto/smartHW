@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { aiGenerate } from '../../lib/services';
+import { api } from '../../lib/api';
 import { useAuth } from '../../store/AuthContext';
 import type { Question } from '../../types';
 import { colors, radius, typography } from '../../theme';
@@ -19,7 +20,20 @@ interface Props {
 let counter = 0;
 const newId = () => `q_${Date.now()}_${counter++}`;
 
-function parseQuestionsJson(raw: string): Question[] {
+/** Normalized [ymin, xmin, ymax, xmax] box (0-1000) of a question's figure. */
+interface ImageBox { ymin: number; xmin: number; ymax: number; xmax: number; page: number }
+type ExtractedQuestion = Question & { imageBox?: ImageBox };
+
+function parseBox(q: any): ImageBox | undefined {
+  const b = q?.imageBox;
+  if (!Array.isArray(b) || b.length !== 4 || b.some((n: any) => typeof n !== 'number')) return undefined;
+  const [ymin, xmin, ymax, xmax] = b.map((n: number) => Math.min(1000, Math.max(0, Math.round(n))));
+  if (ymax - ymin < 15 || xmax - xmin < 15) return undefined;
+  const page = Math.max(1, Math.round(Number(q?.imagePage) || 1));
+  return { ymin, xmin, ymax, xmax, page };
+}
+
+function parseQuestionsJson(raw: string): ExtractedQuestion[] {
   const cleaned = (raw || '').replace(/```json|```/g, '').trim();
   const start = cleaned.indexOf('[');
   const end = cleaned.lastIndexOf(']');
@@ -36,6 +50,7 @@ function parseQuestionsJson(raw: string): Question[] {
         options: Array.isArray(q.options) ? q.options.map(String) : [],
         correctOptionIndex: typeof q.correctOptionIndex === 'number' ? q.correctOptionIndex : 0,
         modelAnswer: q.modelAnswer ? String(q.modelAnswer) : undefined,
+        imageBox: parseBox(q),
         points: 1,
       }));
   } catch {
@@ -54,6 +69,8 @@ const RESPONSE_SCHEMA = {
       correctAnswer: { type: 'STRING' },
       correctOptionIndex: { type: 'INTEGER' },
       modelAnswer: { type: 'STRING' },
+      imageBox: { type: 'ARRAY', items: { type: 'INTEGER' } },
+      imagePage: { type: 'INTEGER' },
     },
     required: ['text', 'type', 'options', 'correctAnswer', 'correctOptionIndex', 'modelAnswer'],
   },
@@ -76,8 +93,13 @@ const EXTRACTION_INSTRUCTIONS = `أنت خبير تربوي ومعد اختبا�
    - أي نص مكتوب بلون مختلف عن باقي المستند (أحمر/أزرق/أخضر...) أو مظلّل/مميّز بهايلايت: اقرأه بدقة تامة — في أوراق العمل يعلّم غالباً الإجابة الصحيحة أو نقطة مهمة؛ إن كان يعلّم إجابة فاستخدمه لتحديد correctOptionIndex الصحيح.
 4. حل كل مسألة بنفسك بدقة علمية عالية: حدد الإجابة الصحيحة (correctOptionIndex مطابق لنص correctAnswer)، واكتب الإجابة النموذجية وخطوات الحل في modelAnswer مع الحفاظ على دقة الرموز العلمية والرياضية نفسها (LaTeX داخل $...$). ممنوع التخمين أو وضع 0 افتراضياً دون حل.
 5. الأنواع: 'multiple-choice' (4 خيارات)، 'true-false' (["True","False"] إنجليزي أو ["صح","خطأ"] عربي)، 'essay' (options: []).
-6. حافظ على لغة المستند الأصلية — ممنوع الترجمة.
-7. أخرج JSON فقط كمصفوفة كائنات بالحقول: text, type, options, correctAnswer, correctOptionIndex, modelAnswer.`;
+6. ربط الأشكال بالأسئلة (مهم جداً): إذا كان السؤال يعتمد على شكل/رسم/مخطط/جدول مصوّر داخل الصفحة (مثل «الشكل المقابل» أو رسم هندسي أو منحنى):
+   - أضف الحقل "imageBox": [ymin, xmin, ymax, xmax] — إحداثيات مُطبَّعة على مقياس 0-1000 من أعلى-يسار الصفحة تحيط بالشكل وحده بإحكام (بدون نص السؤال أو نصوص أخرى قدر الإمكان).
+   - وأضف "imagePage": رقم الصفحة التي يوجد فيها الشكل (الصفحة الأولى = 1).
+   - في نص السؤال أبقِ إشارة الشكل كما هي («في الشكل المقابل...») — سيُرفق الشكل بالسؤال تلقائياً.
+   - إن لم يكن للسؤال شكل مرتبط فاحذف الحقلين تماماً.
+7. حافظ على لغة المستند الأصلية — ممنوع الترجمة.
+8. أخرج JSON فقط كمصفوفة كائنات بالحقول: text, type, options, correctAnswer, correctOptionIndex, modelAnswer, imageBox (اختياري), imagePage (اختياري).`;
 
 function buildPrompt(topic: string, count: number, essayCount: number, subject?: string): string {
   return `أنت خبير تربوي ومعد اختبارات أول. أنشئ اختباراً تعليمياً عن الموضوع التالي: "${topic}"${subject ? ` في مادة ${subject}` : ''}.
@@ -108,12 +130,32 @@ export function AiGenerateSheet({ subject, onQuestions, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const finish = (raw: string | undefined) => {
+  const finish = async (raw: string | undefined) => {
     const questions = parseQuestionsJson(raw || '');
     if (questions.length === 0) {
       setError('لم يتم استخراج أسئلة صالحة. جرب ملفاً أو صياغة أوضح.');
       return;
     }
+    // Attach the actual figure to each question that referenced one — the
+    // server crops the source file by the reported bounding boxes.
+    if (file && questions.some((q) => q.imageBox)) {
+      try {
+        const regions = questions
+          .map((q, i) => (q.imageBox ? { key: String(i), ...q.imageBox } : null))
+          .filter(Boolean);
+        const res = await api.post<{ crops?: { key: string; dataUrl: string }[] }>(
+          '/api/images/crop-question-figures',
+          { mimeType: file.mimeType, data: file.base64, regions },
+          { timeoutMs: 120000 }
+        );
+        const byKey = new Map((res?.crops || []).map((c) => [c.key, c.dataUrl]));
+        questions.forEach((q, i) => {
+          const url = byKey.get(String(i));
+          if (url) q.image = url;
+        });
+      } catch { /* crop is best-effort — keep the questions without figures */ }
+    }
+    questions.forEach((q) => delete q.imageBox);
     onQuestions(questions);
     onClose();
   };
@@ -206,7 +248,7 @@ export function AiGenerateSheet({ subject, onQuestions, onClose }: Props) {
         ...aiMeta,
         config: aiConfig,
       });
-      finish(res?.text);
+      await finish(res?.text);
     } catch (err: any) {
       setError(err?.message || 'فشل الاستخراج. حاول مرة أخرى.');
     } finally {

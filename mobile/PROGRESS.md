@@ -1,6 +1,22 @@
-# نقطة استئناف المشروع — 2026-11-28
+# نقطة استئناف المشروع — 2026-11-30
 
-## 🚀 الحالة الحالية (آخر تحديث: 28 نوفمبر)
+## 🚀 الحالة الحالية (آخر تحديث: 30 نوفمبر)
+
+- **دخول جوجل — حل نهائي برمجي بالكامل**: الـ native GMS لسه بيرمي `DEVELOPER_ERROR` رغم تسجيل **كل** الشهادات (كلاسيكي `6b85f807` + كمّي `cdc75c21` + رفع `3ae068` — SHA-1 وSHA-256) ومفعّل كل الـ APIs. الحل: **مسار ويب يتجاوز الشهادات خالص**:
+  - `public/auth.html` منشورة على `gen-lang-client-0552360485.firebaseapp.com/auth.html` (دومين authorized مسبقاً — `firebase deploy --only hosting`)
+  - `POST /api/auth/mobile-google-session` (يستقبل Firebase ID token → يعمل custom token → Firestore `mobile_auth_sessions/{session}`) + `GET` (التطبيق يقرأه — one-shot، TTL 10 دقايق) — على السيرفر `mosahah-api-00020-sd6+`
+  - `googleAuth.ts`: الـ native بيحاول الأول، وأي فشل (DEVELOPER_ERROR/Play services) → `signInWithGoogleWeb()` تلقائياً — يفتح المتصفح → polls → `signInWithCustomToken` — **يشتغل حتى في Expo Go**
+  - ⚠️ لو الويب فلو رفض — خطأ جوجل الحقيقي هيبان في المتصفح (consent screen/testing mode) — ده التشخيص النهائي
+- **اشتراكات سنوية**: كل منتج من الـ ١٠ محتاج **base plan ثاني بمعرّف `yearly`** + فترة فوترة سنوية + السعر (شهري ×١٠ — جدول في المحادثة). الكود بيختار خطة `yearly` تلقائياً لما المستخدم يختار «سنوي» (`subscriptionOfferDetails` → `offerToken`/`P1Y`)، والسيرفر بيسجّل `billing_cycle` + حصة ×١٢ من `offerDetails.basePlanId`
+- **إقران صور الأسئلة**: `EXTRACTION_INSTRUCTIONS` بيطلب `imageBox` [ymin,xmin,ymax,xmax] (0-1000) + `imagePage` لأي سؤال له شكل → `POST /api/images/crop-question-figures` بيقصّه (jimp) — للـ PDF بيعرض الصفحة بـ pdfjs+@napi-rs/canvas أولاً → `Question.image` (بتنعرض في `QuestionCard` أصلاً)
+- **إشعارات لحظية**: `onSnapshot` بدل `getDocs` في `(teacher)/index.tsx` و `take/[id].tsx` — توصل فوراً
+- **فراغ تحت شريط التبويبات اتصلّح**: كان inset مضاعف (Screen + tab bar) — `Screen` بقى ياخد `edges` prop وشاشات التبويبات بتستثني `bottom` + هوامش جانبية 16→10 في شاشة الاختبارات
+- **⚠️ مهم — `eas update` لازم `--platform android`**: `--platform=all` بيفشل (react-native-web مش في package.json — اتثبت `--no-save` محلياً كاحتياط)
+- **deps جديدة على السيرفر**: `jimp` + `@napi-rs/canvas` (في package.json+lockfile — `npm ci` في Docker شغال)
+- **آخر deploy سيرفر**: `mosahah-api-00020-sd6` (جسر جوجل) — القص والسنوي محتاجين redeploy (جاري)
+- **آخر commit**: `c66ba57`
+
+## 📋 2026-11-28 — الحالة السابقة
 
 - **إصدار internal testing شغال** — المدرسون ينزّلونه من رابط الاختبار (يحتاج إيميلاتهم في قايمة المختبِرين)
 - **١٠ منتجات اشتراك اتعملوا يدوياً على Play Console** — IDs بصيغة صغيرة `token_1m`…`pro_token_10m` + خطة `monthly` + أسعار ٢٠٠/٢٥٠ للمليون
