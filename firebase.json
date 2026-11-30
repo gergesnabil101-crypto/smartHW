@@ -3,10 +3,18 @@
     "public": "public",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"]
   },
-  "firestore": {
-    "rules": "firestore.rules",
-    "indexes": "firestore.indexes.json"
-  },
+  "firestore": [
+    {
+      "database": "(default)",
+      "rules": "firestore.rules",
+      "indexes": "firestore.indexes.json"
+    },
+    {
+      "database": "ai-studio-3e658ca0-5c16-45ce-bb53-8aced7836d45",
+      "rules": "firestore.rules",
+      "indexes": "firestore.indexes.json"
+    }
+  ],
   "emulators": {
     "auth": {
       "port": 9099

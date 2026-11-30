@@ -116,7 +116,7 @@ service cloud.firestore {
     }
 
     function isValidQuiz(data) {
-      return hasOnlyAllowedFields(['id', 'user_id', 'folder_id', 'title', 'data', 'grade_level', 'subject', 'created_at', 'time_limit', 'updated_at', 'expires_at', 'ai_model', 'ai_tokens_used', 'is_published', 'password', 'max_attempts', 'teacher_name', 'teacher_email', 'require_student_code', 'student_codes']) &&
+      return hasOnlyAllowedFields(['id', 'user_id', 'folder_id', 'title', 'data', 'grade_level', 'subject', 'created_at', 'time_limit', 'updated_at', 'expires_at', 'ai_model', 'ai_tokens_used', 'is_published', 'password', 'max_attempts', 'teacher_name', 'teacher_email', 'require_student_code', 'student_codes', 'is_chunked', 'chunk_count']) &&
              data.id is string && data.id.size() > 0 &&
              data.user_id is string && data.user_id.size() > 0 && data.user_id.size() < 100 &&
              (!('folder_id' in data) || data.folder_id == null || (data.folder_id is string && data.folder_id.size() < 100)) &&
@@ -133,6 +133,8 @@ service cloud.firestore {
              (!('max_attempts' in data) || data.max_attempts == null || data.max_attempts is number) &&
              (!('require_student_code' in data) || data.require_student_code is bool) &&
              (!('student_codes' in data) || data.student_codes is list) &&
+             (!('is_chunked' in data) || data.is_chunked is bool) &&
+             (!('chunk_count' in data) || (data.chunk_count is number && data.chunk_count >= 0)) &&
              (!('time_limit' in data) || data.time_limit == null || (data.time_limit is number && data.time_limit >= 0)) &&
              (!('expires_at' in data) || data.expires_at == null || data.expires_at is string || data.expires_at is number) &&
              (!('updated_at' in data) || data.updated_at is string) &&
@@ -281,6 +283,23 @@ service cloud.firestore {
       allow create: if isAuthenticated() && isValidQuiz(request.resource.data) && request.resource.data.user_id == request.auth.uid;
       allow update: if isAuthenticated() && isValidQuiz(request.resource.data) && (resource.data.user_id == request.auth.uid || isAdmin());
       allow delete: if isAuthenticated() && (resource.data.user_id == request.auth.uid || isAdmin());
+
+      match /chunks/{chunkId} {
+        allow get, list: if true;
+        allow write: if isAuthenticated() && (
+          get(/databases/$(database)/documents/quizzes/$(quizId)).data.user_id == request.auth.uid || isAdmin()
+        );
+      }
+    }
+
+    match /quiz_media/{mediaId} {
+      allow get: if true;
+      allow list, write: if isAdmin();
+
+      match /chunks/{chunkId} {
+        allow get: if true;
+        allow list, write: if isAdmin();
+      }
     }
 
     match /results/{resultId} {
