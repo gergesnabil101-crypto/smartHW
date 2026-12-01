@@ -143,7 +143,7 @@ export default function AdminNotificationsScreen() {
   }
 
   return (
-    <Screen scroll={false}>
+    <Screen scroll={false} edges={['left','right','bottom']}>
       <FlatList
         data={notifs || []}
         keyExtractor={(n) => n.id}

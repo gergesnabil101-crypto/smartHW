@@ -117,7 +117,7 @@ export default function AdminRequestsScreen() {
   }
 
   return (
-    <Screen scroll={false}>
+    <Screen scroll={false} edges={['left','right','bottom']}>
       <View style={styles.header}>
         <Text style={typography.h3}>📋 طلبات الاشتراك المعلقة</Text>
         <Text style={typography.caption}>{requests?.length || 0} طلب بانتظار المراجعة</Text>

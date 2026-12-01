@@ -111,7 +111,7 @@ export default function AdminUsageScreen() {
   const fmt = (n: number) => Math.round(n).toLocaleString('en');
 
   return (
-    <Screen scroll={false}>
+    <Screen scroll={false} edges={['left','right','bottom']}>
       <FlatList
         data={rows || []}
         keyExtractor={(r) => r.user_id}

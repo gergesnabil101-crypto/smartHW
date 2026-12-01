@@ -223,7 +223,7 @@ export default function ResultsScreen() {
   }
 
   return (
-    <Screen scroll={false}>
+    <Screen scroll={false} edges={['left','right','bottom']}>
       <View style={styles.searchWrap}>
         {quizTitle ? <Text style={[typography.h3, { textAlign: 'right', marginBottom: 8 }]}>{quizTitle}</Text> : null}
         <Input placeholder="ابحث باسم الطالب..." value={search} onChangeText={setSearch} />

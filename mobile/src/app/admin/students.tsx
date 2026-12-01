@@ -160,7 +160,7 @@ export default function AdminStudentsScreen() {
   }
 
   return (
-    <Screen scroll={false}>
+    <Screen scroll={false} edges={['left','right','bottom']}>
       <View style={styles.searchWrap}>
         <Input placeholder="🔍 ابحث بالاسم أو الهاتف أو السنتر..." value={search} onChangeText={setSearch} />
         {error ? <ErrorState message={error} onRetry={load} /> : null}

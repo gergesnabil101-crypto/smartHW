@@ -7,7 +7,7 @@ import { doc, setDoc, updateDoc, collection } from 'firebase/firestore';
 import { useAuth } from '../store/AuthContext';
 import { db } from '../lib/firebase';
 import { getPricing, verifyPlayPurchase } from '../lib/services';
-import { useIAP } from 'expo-iap';
+import { useIAP, fetchProducts as fetchStoreProducts } from 'expo-iap';
 import { PLANS, currencyLabel, type PlanOption } from '../lib/plans';
 import { Screen } from '../components/Screen';
 import { Card } from '../components/Card';
@@ -121,7 +121,7 @@ export default function SubscriptionScreen() {
     return s?.displayPrice ?? s?.localizedPrice ?? null;
   };
 
-  const buyWithPlay = (p: PlanOption) => {
+  const buyWithPlay = async (p: PlanOption) => {
     if (!connected) {
       return Alert.alert('المتجر غير متصل', 'الشراء داخل التطبيق يعمل على النسخة المثبتة من Google Play. في Expo Go الميزة معطلة.', [
         { text: 'حسناً', style: 'cancel' },
@@ -130,11 +130,18 @@ export default function SubscriptionScreen() {
     }
     // When the yearly cycle is selected, pick the product's 'yearly' base plan.
     // expo-iap returns ProductSubscriptionAndroid.subscriptionOffers with
-    // basePlanIdAndroid / offerTokenAndroid / period fields.
+    // basePlanIdAndroid / offerTokenAndroid / period fields. We fetch fresh at
+    // purchase time because the eager hook fetch can silently leave state empty.
     let subscriptionOffers: { sku: string; offerToken: string }[] | undefined;
     if (cycle === 'yearly') {
-      const sub = (subscriptions as any[]).find((x) => String(x.id ?? x.productId ?? '') === p.id);
-      const offers: any[] = sub?.subscriptionOffers || sub?.subscriptionOfferDetails || [];
+      let offers: any[] =
+        (subscriptions as any[]).find((x) => String(x.id ?? x.productId ?? '') === p.id)?.subscriptionOffers || [];
+      if (!offers.length) {
+        try {
+          const fresh = (await fetchStoreProducts({ skus: [p.id], type: 'subs' })) as any[] | null;
+          offers = (fresh || []).find((x) => String(x?.id ?? '') === p.id)?.subscriptionOffers || [];
+        } catch { /* fall through to the diagnostic alert */ }
+      }
       const yearly = offers.find((o) =>
         String(o?.basePlanIdAndroid || o?.basePlanId || o?.basePlan?.id || '') === 'yearly' ||
         o?.period?.unit === 'year' ||

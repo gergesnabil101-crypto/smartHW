@@ -135,7 +135,7 @@ export default function QuizEditorScreen() {
   if (!quiz) return <Screen edges={['left','right','bottom']}><Loading text="جاري تحميل الاختبار..." /></Screen>;
 
   return (
-    <Screen scroll={false}>
+    <Screen scroll={false} edges={['left','right','bottom']}>
       <FlatList
         data={quiz.questions}
         keyExtractor={(q) => q.id}

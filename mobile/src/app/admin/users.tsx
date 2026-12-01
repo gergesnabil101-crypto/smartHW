@@ -261,7 +261,7 @@ export default function AdminUsersScreen() {
   if (users === null && !error) return <Screen edges={['left','right','bottom']}><Loading text="جاري تحميل المستخدمين..." /></Screen>;
 
   return (
-    <Screen scroll={false}>
+    <Screen scroll={false} edges={['left','right','bottom']}>
       <View style={styles.searchWrap}>
         <Input placeholder="ابحث بالاسم أو البريد أو الهاتف..." value={search} onChangeText={setSearch} />
         <View style={styles.tabsRow}>
