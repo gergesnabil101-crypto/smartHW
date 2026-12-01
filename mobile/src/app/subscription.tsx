@@ -128,19 +128,29 @@ export default function SubscriptionScreen() {
         { text: 'واتساب', onPress: askWhatsApp },
       ]);
     }
-    // When the yearly cycle is selected, pick the product's 'yearly' base plan
-    // (matched by basePlanId or a P1Y billing period). Fall back to the default
-    // offer when the product has no yearly plan configured yet.
+    // When the yearly cycle is selected, pick the product's 'yearly' base plan.
+    // expo-iap returns ProductSubscriptionAndroid.subscriptionOffers with
+    // basePlanIdAndroid / offerTokenAndroid / period fields.
     let subscriptionOffers: { sku: string; offerToken: string }[] | undefined;
     if (cycle === 'yearly') {
       const sub = (subscriptions as any[]).find((x) => String(x.id ?? x.productId ?? '') === p.id);
-      const offers: any[] = sub?.subscriptionOfferDetails || sub?.subscriptionOffers || [];
+      const offers: any[] = sub?.subscriptionOffers || sub?.subscriptionOfferDetails || [];
       const yearly = offers.find((o) =>
-        String(o?.basePlanId || o?.basePlan?.id || '') === 'yearly' ||
-        String(o?.pricingPhases?.pricingPhaseList?.[0]?.billingPeriod || o?.billingPeriod || '') === 'P1Y'
+        String(o?.basePlanIdAndroid || o?.basePlanId || o?.basePlan?.id || '') === 'yearly' ||
+        o?.period?.unit === 'year' ||
+        String(
+          o?.pricingPhasesAndroid?.pricingPhaseList?.[0]?.billingPeriod ||
+          o?.pricingPhases?.pricingPhaseList?.[0]?.billingPeriod || ''
+        ) === 'P1Y'
       );
-      const offerToken = yearly?.offerToken;
-      if (offerToken) subscriptionOffers = [{ sku: p.id, offerToken }];
+      const offerToken = yearly?.offerTokenAndroid || yearly?.offerToken;
+      if (offerToken) {
+        subscriptionOffers = [{ sku: p.id, offerToken }];
+      } else {
+        const ids = offers.map((o) => String(o?.basePlanIdAndroid || o?.basePlanId || '?')).join(', ') || 'لا توجد عروض';
+        Alert.alert('الخطة السنوية غير متاحة بعد', `لم يظهر العرض السنوي لهذا المنتج في المتجر بعد (الخطط الحالية: ${ids}). تأكد من تفعيل الخطة الأساسية «yearly» في Play Console ثم أعد المحاولة.`);
+        return;
+      }
     }
     iapApi.requestPurchase({
       request: { google: { skus: [p.id], subscriptionOffers, obfuscatedAccountId: user?.uid || undefined } },
