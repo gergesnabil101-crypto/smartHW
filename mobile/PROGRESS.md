@@ -14,7 +14,10 @@
 - **⚠️ مهم — `eas update` لازم `--platform android`**: `--platform=all` بيفشل (react-native-web مش في package.json — اتثبت `--no-save` محلياً كاحتياط)
 - **deps جديدة على السيرفر**: `jimp` + `@napi-rs/canvas` (في package.json+lockfile — `npm ci` في Docker شغال)
 - **آخر deploy سيرفر**: `mosahah-api-00020-sd6` (جسر جوجل) — القص والسنوي محتاجين redeploy (جاري)
-- **آخر commit**: `c66ba57`
+- **⚠️ قواعد Firestore لقاعدتين**: التطبيق يستخدم قاعدة مسماة `ai-studio-3e658ca0-5c16-45ce-bb53-8aced7836d45` — `firebase.json` صار array يُنشر للقاعدتين معاً (`(default)` + المسماة). المسماة كانت على ruleset أقدم ورفض `teachers`/`teacher_direct`. الملف المحلي = دمج الاثنين (يشمل `chunks`, `quiz_media`, `is_chunked`)
+- **جرس إشعارات في الهيدر**: `NotificationBell.tsx` (badge + dropdown، onSnapshot لحظي، dismiss عبر AsyncStorage `teacher_notif_dismissed`) — في `headerRight` لتبويبات المعلم؛ اتشالت الكروت من قائمة الاختبارات
+- **إصلاح فراغ علوي مضاعف**: الـ header + `Screen` كانوا بيضيفوا top inset معاً — شاشات التبويبات `edges={['left','right']}` وشاشات الـ stack ذات الهيدر `edges={['left','right','bottom']}`
+- **آخر commit**: `e06b349`
 
 ## 📋 2026-11-28 — الحالة السابقة
 
