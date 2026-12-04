@@ -23,12 +23,12 @@ interface Notif {
 }
 
 const TARGET_TYPES = [
-  { key: 'all' as const, label: 'جميع الطلاب' },
-  { key: 'grade' as const, label: 'طلاب مرحلة دراسية' },
-  { key: 'subject' as const, label: 'طلاب مادة' },
-  { key: 'teacher' as const, label: 'طلاب معلم معين' },
-  { key: 'teachers' as const, label: 'جميع المعلمين' },
-  { key: 'teacher_direct' as const, label: 'معلم معين (شخصي)' },
+  { key: 'all' as const, label: 'جميع الطلاب 👨‍🎓' },
+  { key: 'grade' as const, label: 'طلاب مرحلة دراسية 👨‍🎓' },
+  { key: 'subject' as const, label: 'طلاب مادة 👨‍🎓' },
+  { key: 'teacher' as const, label: 'طلاب معلم معين 👨‍🎓' },
+  { key: 'teachers' as const, label: 'جميع المعلمين 👨‍🏫' },
+  { key: 'teacher_direct' as const, label: 'المعلم نفسه فقط 👨‍🏫' },
 ];
 
 /** Admin broadcast center — mirrors the legacy web notification panel. */

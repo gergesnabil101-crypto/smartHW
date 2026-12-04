@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { collection, onSnapshot } from 'firebase/firestore';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -43,6 +44,7 @@ export default function TakeQuizScreen() {
   const startTimeRef = useRef<number>(0);
   const [result, setResult] = useState<{ score?: number; total?: number; feedback?: Record<string, any> } | null>(null);
   const [notifs, setNotifs] = useState<Notif[]>([]);
+  const [dismissedNotifs, setDismissedNotifs] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
 
   // Anti-cheat counters (refs so auto-submit always reads the latest values)
@@ -64,25 +66,36 @@ export default function TakeQuizScreen() {
     const grade = Array.isArray(quiz.grade_level) ? quiz.grade_level[0] : quiz.grade_level;
     const unsub = onSnapshot(
       collection(db, 'notifications'),
-      (snap) => {
+      async (snap) => {
         const list: Notif[] = [];
         snap.forEach((d) => {
           const n = { id: d.id, ...(d.data() as any) } as Notif;
           const v = String(n.targetValue || '').trim();
           const ok =
             !n.targetType || n.targetType === 'all' ||
-            (n.targetType === 'grade' && (!v || v === 'الكل' || v === grade)) ||
-            (n.targetType === 'subject' && (!v || v === 'الكل' || v === quiz.subject)) ||
-            (n.targetType === 'teacher' && (!v || v === 'الكل' || v === quiz.teacher_name));
+            (n.targetType === 'grade' && !!v && (v === 'الكل' || v === String(grade || '').trim())) ||
+            (n.targetType === 'subject' && !!v && (v === 'الكل' || v === String(quiz.subject || '').trim())) ||
+            (n.targetType === 'teacher' && !!v && (v === 'الكل' || v === String(quiz.teacher_name || '').trim()));
           if (ok) list.push(n);
         });
         list.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
-        setNotifs(list);
+        const raw = await AsyncStorage.getItem('student_notif_dismissed').catch(() => null);
+        const done = new Set<string>(raw ? JSON.parse(raw) : []);
+        setDismissedNotifs(done);
+        setNotifs(list.filter((n) => !done.has(n.id)));
       },
       () => { /* announcements are best-effort */ }
     );
     return unsub;
   }, [quiz]);
+
+  const dismissNotif = async (nid: string) => {
+    const next = new Set(dismissedNotifs);
+    next.add(nid);
+    setDismissedNotifs(next);
+    setNotifs((l) => l.filter((n) => n.id !== nid));
+    await AsyncStorage.setItem('student_notif_dismissed', JSON.stringify(Array.from(next))).catch(() => null);
+  };
 
   const timeLimitMin = useMemo(() => (quiz?.time_limit ? Number(quiz.time_limit) : null), [quiz]);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
@@ -353,7 +366,12 @@ export default function TakeQuizScreen() {
           <View style={{ gap: 8, marginBottom: 12 }}>
             {notifs.map((n) => (
               <View key={n.id} style={styles.notifCard}>
-                <Text style={styles.notifTitle}>🔔 {n.title}</Text>
+                <View style={{ flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={[styles.notifTitle, { flex: 1 }]}>🔔 {n.title}</Text>
+                  <Pressable onPress={() => dismissNotif(n.id)} hitSlop={8}>
+                    <Text style={styles.notifClose}>✕</Text>
+                  </Pressable>
+                </View>
                 <Text style={styles.notifMsg}>{n.message}</Text>
                 <Text style={styles.notifMeta}>إشعار من إدارة المنصة{n.created_at ? ` • ${new Date(n.created_at).toLocaleDateString('ar-EG')}` : ''}</Text>
               </View>
@@ -440,6 +458,7 @@ const styles = StyleSheet.create({
   notifTitle: { color: '#fff', fontWeight: '800', fontSize: 14, textAlign: 'right' },
   notifMsg: { color: '#fef3c7', fontSize: 12, lineHeight: 20, textAlign: 'right', writingDirection: 'rtl', marginTop: 4 },
   notifMeta: { color: '#fde68a', fontSize: 10, textAlign: 'right', marginTop: 6 },
+  notifClose: { color: '#fff', fontWeight: '800', fontSize: 14, paddingHorizontal: 6 },
   cheatWarn: { textAlign: 'center', fontSize: 12, fontWeight: '700', color: colors.danger, marginTop: 4 },
   groupsRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginTop: 6 },
   groupChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
