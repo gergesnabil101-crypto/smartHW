@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Redirect } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import { collection, deleteDoc, doc, getDocs, setDoc } from 'firebase/firestore';
 import { Screen } from '../../components/Screen';
 import { Card } from '../../components/Card';
@@ -20,7 +21,12 @@ interface Notif {
   targetValue: string;
   sender_email?: string;
   created_at?: string;
+  image?: string;
+  link?: string;
 }
+
+/** Firestore docs cap at 1MB — keep attached images well below it (base64 chars). */
+const MAX_IMAGE_B64 = 650_000;
 
 const TARGET_TYPES = [
   { key: 'all' as const, label: 'جميع الطلاب 👨‍🎓' },
@@ -39,6 +45,8 @@ export default function AdminNotificationsScreen() {
   const [error, setError] = useState('');
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
+  const [link, setLink] = useState('');
+  const [image, setImage] = useState('');
   const [targetType, setTargetType] = useState<Notif['targetType']>('all');
   const [targetValue, setTargetValue] = useState('');
   const [valueOptions, setValueOptions] = useState<string[]>([]);
@@ -88,9 +96,29 @@ export default function AdminNotificationsScreen() {
 
   useEffect(() => { if (user) load(); }, [user, load]);
 
+  const pickNotifImage = async () => {
+    // allowsEditing forces a crop — smaller dimensions keep the data URL inside
+    // Firestore's 1MB doc limit even without an image-processing library.
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'], quality: 0.3, base64: true, allowsEditing: true, aspect: [16, 9],
+    });
+    if (res.canceled || !res.assets?.[0]) return;
+    const a = res.assets[0];
+    if (!a.base64) return Alert.alert('تعذر قراءة الصورة', 'جرب صورة أخرى.');
+    if (a.base64.length > MAX_IMAGE_B64) {
+      return Alert.alert('الصورة كبيرة', 'الصورة كبيرة جداً بعد الضغط — جرب صورة أصغر أو اقتطعها أكثر.');
+    }
+    const mime = a.mimeType || 'image/jpeg';
+    setImage(`data:${mime};base64,${a.base64}`);
+  };
+
   const send = async () => {
     if (!title.trim() || !message.trim()) return Alert.alert('ناقص', 'أدخل عنواناً ورسالة للإشعار.');
     if (needsValue && !targetValue.trim()) return Alert.alert('ناقص', 'اختر أو اكتب قيمة الاستهداف (المرحلة/المادة/المعلم).');
+    const cleanLink = link.trim();
+    if (cleanLink && !/^https?:\/\//i.test(cleanLink)) {
+      return Alert.alert('رابط غير صحيح', 'الرابط يجب أن يبدأ بـ http:// أو https://');
+    }
     setSending(true);
     try {
       const ref = doc(collection(db, 'notifications'));
@@ -98,12 +126,14 @@ export default function AdminNotificationsScreen() {
         id: ref.id,
         title: title.trim(),
         message: message.trim(),
+        ...(cleanLink ? { link: cleanLink } : {}),
+        ...(image ? { image } : {}),
         targetType,
         targetValue: needsValue ? targetValue.trim() : 'الكل',
         sender_email: user?.email || 'gergesnabil101@gmail.com',
         created_at: new Date().toISOString(),
       });
-      setTitle(''); setMessage(''); setTargetValue('');
+      setTitle(''); setMessage(''); setTargetValue(''); setLink(''); setImage('');
       await load();
       Alert.alert('تم الإرسال ✅', 'وصل الإشعار للطلاب المستهدفين.');
     } catch (e: any) {
@@ -156,6 +186,14 @@ export default function AdminNotificationsScreen() {
             </Text>
             <Input label="عنوان الإشعار" value={title} onChangeText={setTitle} placeholder="مثال: تنبيه هام بشأن موعد الامتحان" />
             <Input label="محتوى الإشعار" value={message} onChangeText={setMessage} multiline placeholder="اكتب تفاصيل الإشعار..." />
+            <Input label="رابط (اختياري)" value={link} onChangeText={setLink} placeholder="https://example.com" autoCapitalize="none" keyboardType="url" />
+            <View style={styles.attachRow}>
+              <Button title={image ? '🖼 تغيير الصورة' : '🖼 إرفاق صورة (اختياري)'} variant="secondary" onPress={pickNotifImage} style={{ flex: 1 }} />
+              {image ? (
+                <Pressable onPress={() => setImage('')} style={styles.imgRemove}><Text style={{ color: colors.danger, fontWeight: '800' }}>✕</Text></Pressable>
+              ) : null}
+            </View>
+            {image ? <Image source={{ uri: image }} style={styles.imgPreview} resizeMode="cover" /> : null}
             <Text style={typography.label}>تصنيف الاستهداف:</Text>
             <View style={styles.chipsRow}>
               {TARGET_TYPES.map((t) => (
@@ -233,6 +271,9 @@ const styles = StyleSheet.create({
   selectArrow: { fontSize: 14, color: colors.textMuted },
   notifRow: { flexDirection: 'row-reverse', gap: 10, alignItems: 'flex-start' },
   delBtn: { padding: 8 },
+  attachRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginBottom: 10 },
+  imgRemove: { padding: 8 },
+  imgPreview: { width: '100%', height: 130, borderRadius: radius.md, marginBottom: 10, backgroundColor: colors.border },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 24 },
   modalCard: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 16, maxHeight: '80%' },
   modalTitle: { fontSize: 16, fontWeight: '800', color: colors.text, textAlign: 'right', marginBottom: 10 },

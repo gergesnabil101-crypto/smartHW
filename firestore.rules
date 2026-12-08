@@ -207,13 +207,15 @@ service cloud.firestore {
     }
 
     function isValidNotification(data) {
-      return hasOnlyAllowedFields(['id', 'title', 'message', 'targetType', 'targetValue', 'sender_email', 'created_at']) &&
+      return hasOnlyAllowedFields(['id', 'title', 'message', 'targetType', 'targetValue', 'sender_email', 'created_at', 'image', 'link']) &&
              (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() < 100)) &&
              data.title is string && data.title.size() > 0 && data.title.size() < 300 &&
              data.message is string && data.message.size() > 0 && data.message.size() < 3000 &&
              (!('targetType' in data) || data.targetType in ['all', 'grade', 'subject', 'teacher', 'teachers', 'teacher_direct']) &&
              (!('targetValue' in data) || (data.targetValue is string && data.targetValue.size() < 200)) &&
              (!('sender_email' in data) || (data.sender_email is string && data.sender_email.size() < 100)) &&
+             (!('image' in data) || data.image == null || (data.image is string && data.image.size() < 1000000)) &&
+             (!('link' in data) || data.link == null || (data.link is string && data.link.size() < 2000)) &&
              data.created_at is string;
     }
 

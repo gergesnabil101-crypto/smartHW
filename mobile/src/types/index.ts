@@ -29,11 +29,29 @@ export interface Question {
   keywords?: string[];
 }
 
+/** Visibility/requirement of one built-in student-info field. Default: optional. */
+export type FieldMode = 'optional' | 'required' | 'hidden';
+
+export interface StudentFieldsConfig {
+  center_name?: FieldMode;
+  parent_phone?: FieldMode;
+  student_phone?: FieldMode;
+}
+
+/** Teacher-defined extra info field asked on the quiz intro form. */
+export interface CustomField {
+  id: string;
+  label: string;
+  required?: boolean;
+}
+
 export interface Quiz {
   id: string;
   title: string;
   folder_id?: string;
   questions: Question[];
+  fields_config?: StudentFieldsConfig;
+  custom_fields?: CustomField[];
   showCorrectAnswers?: boolean;
   showResultsToStudent?: boolean;
   defaultPoints?: number;
@@ -91,6 +109,7 @@ export interface StudentResult {
   feedback?: string;
   answers?: Record<string, unknown>;
   student_answers?: Record<string, unknown>;
+  custom_answers?: Record<string, string>;
   is_graded?: boolean;
   reviewed_and_sent?: boolean;
   reviewed_and_sent_at?: string | number;

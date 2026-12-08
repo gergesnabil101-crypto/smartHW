@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { collection, onSnapshot } from 'firebase/firestore';
@@ -8,7 +8,7 @@ import { useAuth } from '../store/AuthContext';
 import { colors, radius, typography } from '../theme';
 
 const DISMISSED_KEY = 'teacher_notif_dismissed';
-interface TeacherNotif { id: string; title: string; message: string; targetType?: string; targetValue?: string; created_at?: string }
+interface TeacherNotif { id: string; title: string; message: string; targetType?: string; targetValue?: string; created_at?: string; image?: string; link?: string }
 
 /** Header bell — live admin broadcasts for teachers (badge + dropdown). */
 export function NotificationBell() {
@@ -78,6 +78,12 @@ export function NotificationBell() {
                     </Pressable>
                   </View>
                   <Text style={styles.notifMsg}>{item.message}</Text>
+                  {item.image ? <Image source={{ uri: item.image }} style={styles.notifImage} resizeMode="cover" /> : null}
+                  {item.link ? (
+                    <Pressable onPress={() => Linking.openURL(item.link!).catch(() => {})} hitSlop={4}>
+                      <Text style={styles.notifLink}>🔗 فتح الرابط المرفق</Text>
+                    </Pressable>
+                  ) : null}
                   <Text style={styles.notifMeta}>إشعار من الإدارة{item.created_at ? ` • ${new Date(item.created_at).toLocaleDateString('ar-EG')}` : ''}</Text>
                 </View>
               )}
@@ -102,4 +108,6 @@ const styles = StyleSheet.create({
   notifMsg: { color: '#fef3c7', fontSize: 12, lineHeight: 20, textAlign: 'right', writingDirection: 'rtl', marginTop: 4 },
   notifMeta: { color: '#fde68a', fontSize: 10, textAlign: 'right', marginTop: 6 },
   notifClose: { color: '#fff', fontWeight: '800', fontSize: 14, paddingHorizontal: 6 },
+  notifImage: { width: '100%', height: 120, borderRadius: radius.sm, marginTop: 8 },
+  notifLink: { color: '#fff', fontWeight: '800', fontSize: 12, textAlign: 'right', marginTop: 8, textDecorationLine: 'underline' },
 });

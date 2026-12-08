@@ -237,6 +237,74 @@ export default function QuizEditorScreen() {
                     onChange={(student_codes) => update({ student_codes })}
                   />
                 ) : null}
+
+                <Text style={[typography.label, { marginTop: 8 }]}>بيانات الطالب المطلوبة</Text>
+                <Text style={[typography.caption, { textAlign: 'right', marginBottom: 6 }]}>
+                  تحكم في الحقول التي تظهر للطالب قبل بدء الاختبار (اسم الطالب إلزامي دائماً)
+                </Text>
+                {([
+                  ['center_name', 'اسم السنتر / المجموعة'],
+                  ['parent_phone', 'رقم ولي الأمر'],
+                  ['student_phone', 'رقم الطالب'],
+                ] as const).map(([key, label]) => {
+                  const mode = quiz.fields_config?.[key] || 'optional';
+                  return (
+                    <View key={key} style={styles.fieldCfgRow}>
+                      <Text style={styles.fieldCfgLabel}>{label}</Text>
+                      <View style={styles.fieldCfgChips}>
+                        {([['required', 'إلزامي'], ['optional', 'اختياري'], ['hidden', 'إخفاء']] as const).map(([m, ml]) => (
+                          <Pressable
+                            key={m}
+                            onPress={() => update({ fields_config: { ...(quiz.fields_config || {}), [key]: m } })}
+                            style={[styles.chip, mode === m && styles.chipActive]}
+                          >
+                            <Text style={[styles.chipText, mode === m && styles.chipTextActive]}>{ml}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    </View>
+                  );
+                })}
+
+                <Text style={[typography.label, { marginTop: 8 }]}>حقول مخصصة إضافية</Text>
+                {(quiz.custom_fields || []).map((f, idx) => (
+                  <View key={f.id} style={styles.customFieldRow}>
+                    <View style={{ flex: 1 }}>
+                      <Input
+                        label={`عنوان الحقل ${idx + 1}`}
+                        value={f.label}
+                        onChangeText={(t) => {
+                          const next = [...(quiz.custom_fields || [])];
+                          next[idx] = { ...f, label: t };
+                          update({ custom_fields: next });
+                        }}
+                        placeholder="مثال: اسم المدرسة"
+                      />
+                    </View>
+                    <Pressable
+                      onPress={() => {
+                        const next = [...(quiz.custom_fields || [])];
+                        next[idx] = { ...f, required: !f.required };
+                        update({ custom_fields: next });
+                      }}
+                      style={[styles.chip, f.required && styles.chipActive, { alignSelf: 'center', marginTop: 14 }]}
+                    >
+                      <Text style={[styles.chipText, f.required && styles.chipTextActive]}>{f.required ? 'إلزامي' : 'اختياري'}</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => update({ custom_fields: (quiz.custom_fields || []).filter((x) => x.id !== f.id) })}
+                      hitSlop={8}
+                      style={{ alignSelf: 'center', marginTop: 14 }}
+                    >
+                      <Text style={{ color: colors.danger, fontSize: 16, fontWeight: '700' }}>🗑</Text>
+                    </Pressable>
+                  </View>
+                ))}
+                <Button
+                  title="+ إضافة حقل مخصص"
+                  variant="ghost"
+                  onPress={() => update({ custom_fields: [...(quiz.custom_fields || []), { id: `cf_${Date.now()}`, label: '', required: false }] })}
+                />
               </Card>
             ) : null}
 
@@ -301,6 +369,10 @@ const styles = StyleSheet.create({
   settingsToggle: { paddingVertical: 8 },
   settingsToggleText: { color: colors.primary, fontWeight: '700', textAlign: 'right', writingDirection: 'rtl' },
   chipsWrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6, marginVertical: 8 },
+  fieldCfgRow: { marginBottom: 8 },
+  fieldCfgLabel: { fontSize: 13, fontWeight: '600', color: colors.text, textAlign: 'right', writingDirection: 'rtl', marginBottom: 4 },
+  fieldCfgChips: { flexDirection: 'row-reverse', gap: 6 },
+  customFieldRow: { flexDirection: 'row-reverse', gap: 8, alignItems: 'flex-start' },
   chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { fontSize: 12, color: colors.textSecondary },

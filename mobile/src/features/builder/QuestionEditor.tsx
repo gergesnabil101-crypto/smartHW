@@ -68,6 +68,13 @@ export function QuestionEditor({ initial, onSave, onCancel }: Props) {
     }
   };
 
+  // True/false labels in the question's own language — preserved when editing an
+  // existing TF question (e.g. AI-generated Vrai/Faux or True/False); Arabic for new ones.
+  const tfLabels: [string, string] =
+    initial.type === 'true-false' && Array.isArray(initial.options) && initial.options.length >= 2
+      ? [initial.options[0], initial.options[1]]
+      : ['صح', 'خطأ'];
+
   const save = () => {
     if (!text.trim() && !image) return setError('نص السؤال أو صورة السؤال مطلوبة.');
     const pts = Math.max(0.25, parseFloat(points) || 1);
@@ -92,7 +99,7 @@ export function QuestionEditor({ initial, onSave, onCancel }: Props) {
       text: text.trim(),
       type,
       points: pts,
-      options: type === 'true-false' ? ['صح', 'خطأ'] : [],
+      options: type === 'true-false' ? [...tfLabels] : [],
       correctOptionIndex: type === 'true-false' ? correctIndex : 0,
       modelAnswer: modelAnswer.trim() || undefined,
       required_points_count: type === 'essay' && reqPoints ? parseInt(reqPoints) : undefined,
@@ -166,7 +173,7 @@ export function QuestionEditor({ initial, onSave, onCancel }: Props) {
 
       {type === 'true-false' ? (
         <View style={styles.tfRow}>
-          {['صح', 'خطأ'].map((label, i) => (
+          {tfLabels.map((label, i) => (
             <Pressable
               key={label}
               onPress={() => setCorrectIndex(i)}

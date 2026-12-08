@@ -62,6 +62,7 @@ export const submitQuiz = (
     student_phone?: string;
     student_code?: string;
     student_answers: Record<string, unknown>;
+    custom_answers?: Record<string, string>;
     attemptToken?: string;
     time_spent_seconds?: number;
     left_app_count?: number;

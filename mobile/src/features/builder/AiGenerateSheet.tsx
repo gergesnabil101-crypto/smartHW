@@ -92,7 +92,7 @@ const EXTRACTION_INSTRUCTIONS = `أنت خبير تربوي ومعد اختبا�
    - أي كلمة تحتها خط في الأصل يجب إحاطتها بوسم <u>الكلمة</u> في نص السؤال أو الخيارات.
    - أي نص مكتوب بلون مختلف عن باقي المستند (أحمر/أزرق/أخضر...) أو مظلّل/مميّز بهايلايت: اقرأه بدقة تامة — في أوراق العمل يعلّم غالباً الإجابة الصحيحة أو نقطة مهمة؛ إن كان يعلّم إجابة فاستخدمه لتحديد correctOptionIndex الصحيح.
 4. حل كل مسألة بنفسك بدقة علمية عالية: حدد الإجابة الصحيحة (correctOptionIndex مطابق لنص correctAnswer)، واكتب الإجابة النموذجية وخطوات الحل في modelAnswer مع الحفاظ على دقة الرموز العلمية والرياضية نفسها (LaTeX داخل $...$). ممنوع التخمين أو وضع 0 افتراضياً دون حل.
-5. الأنواع: 'multiple-choice' (4 خيارات)، 'true-false' (["True","False"] إنجليزي أو ["صح","خطأ"] عربي)، 'essay' (options: []).
+5. الأنواع: 'multiple-choice' (4 خيارات)، 'true-false' — خياراته بلغة المستند نفسها: ["صح","خطأ"] عربي، ["True","False"] إنجليزي، ["Vrai","Faux"] فرنسي، وهكذا لأي لغة أخرى — 'essay' (options: []).
 6. ربط الأشكال بالأسئلة (مهم جداً): إذا كان السؤال يعتمد على شكل/رسم/مخطط/جدول مصوّر داخل الصفحة (مثل «الشكل المقابل» أو رسم هندسي أو منحنى):
    - أضف الحقل "imageBox": [ymin, xmin, ymax, xmax] — إحداثيات مُطبَّعة على مقياس 0-1000 من أعلى-يسار الصفحة تحيط بالشكل وحده بإحكام (بدون نص السؤال أو نصوص أخرى قدر الإمكان).
    - وأضف "imagePage": رقم الصفحة التي يوجد فيها الشكل (الصفحة الأولى = 1).
@@ -109,31 +109,58 @@ const DIFFICULTIES = [
 ];
 type Difficulty = (typeof DIFFICULTIES)[number]['key'];
 
+const QUESTION_LANGS = [
+  { key: 'auto' as const, label: 'تلقائي', tf: null, instr: '' },
+  { key: 'ar' as const, label: 'العربية', tf: '["صح","خطأ"]', instr: 'اكتب كل الأسئلة والخيارات والإجابات النموذجية باللغة العربية.' },
+  { key: 'en' as const, label: 'English', tf: '["True","False"]', instr: 'Write ALL questions, options, and model answers in English.' },
+  { key: 'fr' as const, label: 'Français', tf: '["Vrai","Faux"]', instr: 'Rédige TOUTES les questions, options et réponses modèles en français.' },
+];
+type QuestionLang = (typeof QUESTION_LANGS)[number]['key'];
+
 interface GenParams {
   topic: string;
   grade: string;
   difficulty: Difficulty;
+  lang: QuestionLang;
   mcqCount: number;
   tfCount: number;
   essayCount: number;
   sample: string;
   subject?: string;
-  hasImage: boolean;
+  hasFile: boolean;
+  fileIsPdf: boolean;
+  pageFrom: number;
+  pageTo: number;
+  hasSampleFile: boolean;
 }
 
 function buildPrompt(p: GenParams): string {
   const diff = DIFFICULTIES.find((d) => d.key === p.difficulty) || DIFFICULTIES[1];
+  const lang = QUESTION_LANGS.find((l) => l.key === p.lang) || QUESTION_LANGS[0];
+  const tfOptions = lang.tf || '["صح","خطأ"] أو ["True","False"] أو ["Vrai","Faux"] حسب لغة الأسئلة';
+  const attachments: string[] = [];
+  if (p.hasFile) {
+    let line = 'المرفق الأول هو محتوى الدرس (صورة أو ملف PDF) — اقرأ محتواه بدقة تامة وابنِ الأسئلة عليه تحديداً (المفاهيم والأمثلة والمصطلحات الواردة فيه)';
+    if (p.fileIsPdf && (p.pageFrom > 0 || p.pageTo > 0)) {
+      line += ` — وهو مستند متعدد الصفحات: اقرأ وابنِ الأسئلة من الصفحة ${p.pageFrom || 1} إلى الصفحة ${p.pageTo || 'الأخيرة'} فقط، وتجاهل كل ما عداها تماماً`;
+    }
+    attachments.push(line + '.');
+  }
+  if (p.hasSampleFile) {
+    attachments.push(`المرفق ${p.hasFile ? 'الثاني' : 'الأول'} هو عينة أسئلة — قلّد أسلوبها وصياغتها وطولها وطريقتها بأقصى درجة (مع تغيير المحتوى طبعاً ليطابق الدرس).`);
+  }
   return `أنت خبير تربوي ومعد اختبارات أول. أنشئ اختباراً تعليمياً عن الموضوع التالي: "${p.topic}"${p.grade ? ` — للمرحلة/الصف: ${p.grade}` : ''}${p.subject ? ` في مادة ${p.subject}` : ''}.
-${p.hasImage ? '\nأرفقتُ صورة/صور محتوى الدرس — اقرأ محتواها بدقة تامة وابنِ الأسئلة عليها تحديداً (المفاهيم والأمثلة والمصطلحات الواردة فيها).' : ''}
+${attachments.length ? `\n${attachments.join('\n')}\n` : ''}
 المطلوب بالضبط:
 ${p.mcqCount > 0 ? `- ${p.mcqCount} سؤال اختيار من متعدد ('type': 'multiple-choice') بأربعة خيارات لكل سؤال مع تحديد correctOptionIndex الصحيح بعد التأكد من الحل.` : ''}
-${p.tfCount > 0 ? `- ${p.tfCount} سؤال صح أو خطأ ('type': 'true-false') وخياراته بالضبط ["صح","خطأ"] — correctOptionIndex = 0 إن كانت العبارة صحيحة و 1 إن كانت خاطئة.` : ''}
+${p.tfCount > 0 ? `- ${p.tfCount} سؤال صح أو خطأ ('type': 'true-false') وخياراته بالضبط ${tfOptions} — correctOptionIndex = 0 إن كانت العبارة صحيحة و 1 إن كانت خاطئة.` : ''}
 ${p.essayCount > 0 ? `- ${p.essayCount} سؤال مقالي ('type': 'essay') مع إجابة نموذجية شاملة في modelAnswer تتضمن خطوات الحل.` : ''}
 - مستوى الصعوبة: ${diff.desc}.
-${p.sample.trim() ? `- قلّد أسلوب وصياغة الأسئلة التالية بأقصى درجة (نفس النمط والطول وطريقة الصياغة، مع تغيير المحتوى طبعاً):\n"""\n${p.sample.trim()}\n"""\n` : ''}- استخدم تدوين LaTeX القياسي (محاطاً بـ $...$) لكل المعادلات والرموز الرياضية والفيزيائية والكيميائية — بدقة فائقة في الأرقام السفلية ($H_{2}O$) والعلوية والأسس والكسور والحروف اليونانية والوحدات.
+- المستويات المعرفية (مهم جداً): صمّم الأسئلة لقياس الفهم والمستويات العليا من التفكير — التفسير والاستنتاج والتطبيق والتحليل — لا الحفظ والاسترجاع المجرد. ممنوع أسئلة «عرّف/اذكر/ما هو» المباشرة إلا نادراً؛ بدلاً منها: مواقف تطبيقية، تفسير ظواهر، استنتاج نتائج من معطيات، مقارنات تحليلية، وربط المفاهيم بمواقف واقعية.
+${p.sample.trim() ? `- قلّد أيضاً أسلوب وصياغة الأسئلة التالية المكتوبة (نفس النمط والطول وطريقة الصياغة، مع تغيير المحتوى طبعاً):\n"""\n${p.sample.trim()}\n"""\n` : ''}- استخدم تدوين LaTeX القياسي (محاطاً بـ $...$) لكل المعادلات والرموز الرياضية والفيزيائية والكيميائية — بدقة فائقة في الأرقام السفلية ($H_{2}O$) والعلوية والأسس والكسور والحروف اليونانية والوحدات.
 - اكتب في 'modelAnswer' لكل سؤال الإجابة النموذجية مع التفسير وخطوات الحل بنفس دقة الرموز العلمية.
 - اكتب في 'correctAnswer' نص الخيار الصحيح المطابق تماماً للخيار في 'options'.
-${p.hasImage ? `- إذا اعتمد سؤال على شكل/رسم/جدول مصوّر في الصورة المرفقة: أضف "imageBox": [ymin, xmin, ymax, xmax] بإحداثيات مُطبَّعة 0-1000 تحيط بالشكل بإحكام، و"imagePage": 1 — سيُقتص الشكل ويُرفق بالسؤال تلقائياً. وإلا فاحذف الحقلين.\n` : ''}- حافظ على نفس لغة الموضوع المطلوب.
+${p.hasFile && !p.fileIsPdf ? `- إذا اعتمد سؤال على شكل/رسم/جدول مصوّر في الصورة المرفقة: أضف "imageBox": [ymin, xmin, ymax, xmax] بإحداثيات مُطبَّعة 0-1000 تحيط بالشكل بإحكام، و"imagePage": 1 — سيُقتص الشكل ويُرفق بالسؤال تلقائياً. وإلا فاحذف الحقلين.\n` : ''}${p.fileIsPdf ? `- إذا اعتمد سؤال على شكل/رسم/جدول مصوّر داخل الصفحة: أضف "imageBox": [ymin, xmin, ymax, xmax] بإحداثيات مُطبَّعة 0-1000 من أعلى-يسار الصفحة تحيط بالشكل بإحكام، و"imagePage": رقم الصفحة — سيُقتص الشكل ويُرفق بالسؤال تلقائياً. وإلا فاحذف الحقلين.\n` : ''}${lang.instr ? `- قاعدة اللغة (إلزامية): ${lang.instr}` : '- حافظ على نفس لغة الموضوع/الملف المطلوب — إن كان المحتوى بلغة غير العربية (فرنسية مثلاً) فاكتب الأسئلة والخيارات بنفس اللغة تماماً.'}
 - أخرج JSON فقط كمصفوفة كائنات بدون أي نص إضافي.`;
 }
 
@@ -147,11 +174,13 @@ export function AiGenerateSheet({ subject, onQuestions, onClose }: Props) {
   const [topic, setTopic] = useState('');
   const [grade, setGrade] = useState('');
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
+  const [lang, setLang] = useState<QuestionLang>('auto');
   const [mcqCount, setMcqCount] = useState('5');
   const [tfCount, setTfCount] = useState('0');
   const [essayCount, setEssayCount] = useState('0');
   const [sample, setSample] = useState('');
-  const [lessonImage, setLessonImage] = useState<PickedFile | null>(null);
+  const [lessonFile, setLessonFile] = useState<PickedFile | null>(null);
+  const [sampleFile, setSampleFile] = useState<PickedFile | null>(null);
   const [file, setFile] = useState<PickedFile | null>(null);
   const [pageFrom, setPageFrom] = useState('');
   const [pageTo, setPageTo] = useState('');
@@ -166,7 +195,7 @@ export function AiGenerateSheet({ subject, onQuestions, onClose }: Props) {
     }
     // Attach the actual figure to each question that referenced one — the
     // server crops the source file (or lesson photo) by the reported boxes.
-    const cropSource = file || lessonImage;
+    const cropSource = file || lessonFile;
     if (cropSource && questions.some((q) => q.imageBox)) {
       try {
         const regions = questions
@@ -198,28 +227,40 @@ export function AiGenerateSheet({ subject, onQuestions, onClose }: Props) {
   const clampCount = (v: string, max = 30) => Math.min(max, Math.max(0, parseInt(v) || 0));
 
   const generate = async () => {
-    if (!topic.trim() && !lessonImage) return setError('اكتب موضوع الاختبار أو أرفق صورة الدرس أولاً.');
+    if (!topic.trim() && !lessonFile) return setError('اكتب موضوع الاختبار أو أرفق ملف/صورة الدرس أولاً.');
     const mcq = clampCount(mcqCount);
     const tf = clampCount(tfCount);
     const essay = clampCount(essayCount);
     if (mcq + tf + essay < 1) return setError('حدد عدداً أكبر من صفر لنوع واحد على الأقل من الأسئلة.');
     if (mcq + tf + essay > 30) return setError('الإجمالي كبير جداً — اجعل مجموع الأسئلة 30 على الأكثر.');
+    const from = Math.max(0, parseInt(pageFrom) || 0);
+    const to = Math.max(0, parseInt(pageTo) || 0);
+    if (lessonIsPdf && from > 0 && to > 0 && to < from) {
+      return setError('نطاق الصفحات غير صحيح: "إلى" يجب أن تكون أكبر من "من".');
+    }
     setBusy(true);
     setError('');
     try {
       const params: GenParams = {
-        topic: topic.trim() || 'محتوى الدرس المرفق بالصورة',
+        topic: topic.trim() || 'محتوى الدرس المرفق',
         grade: grade.trim(),
         difficulty,
+        lang,
         mcqCount: mcq,
         tfCount: tf,
         essayCount: essay,
         sample,
         subject,
-        hasImage: !!lessonImage,
+        hasFile: !!lessonFile,
+        fileIsPdf: lessonIsPdf,
+        pageFrom: from,
+        pageTo: to,
+        hasSampleFile: !!sampleFile,
       };
+      // Attachment order must match the prompt's numbering: lesson first, sample second.
       const parts: any[] = [];
-      if (lessonImage) parts.push({ inlineData: { mimeType: lessonImage.mimeType, data: lessonImage.base64 } });
+      if (lessonFile) parts.push({ inlineData: { mimeType: lessonFile.mimeType, data: lessonFile.base64 } });
+      if (sampleFile) parts.push({ inlineData: { mimeType: sampleFile.mimeType, data: sampleFile.base64 } });
       parts.push({ text: buildPrompt(params) });
       const res = await aiGenerate<{ text?: string }>({
         contents: { parts },
@@ -235,8 +276,8 @@ export function AiGenerateSheet({ subject, onQuestions, onClose }: Props) {
     }
   };
 
-  /** Attach a photo of the lesson (camera or gallery) as generation source. */
-  const pickLessonImage = async (useCamera: boolean) => {
+  /** Pick a photo (camera or gallery) into the given setter. */
+  const pickImageInto = (setter: (f: PickedFile) => void, fallbackName: string) => async (useCamera: boolean) => {
     setError('');
     const opts = { quality: 0.85, base64: true as const, mediaTypes: ['images' as const] };
     const res = useCamera
@@ -245,16 +286,17 @@ export function AiGenerateSheet({ subject, onQuestions, onClose }: Props) {
     if (res.canceled || !res.assets?.[0]) return;
     const a = res.assets[0];
     if (!a.base64) return setError('تعذر قراءة الصورة.');
-    setLessonImage({ name: a.fileName || 'lesson.jpg', mimeType: a.mimeType || 'image/jpeg', base64: a.base64 });
+    setter({ name: a.fileName || fallbackName, mimeType: a.mimeType || 'image/jpeg', base64: a.base64 });
   };
 
-  const pickDocument = async () => {
+  /** Pick a document into the given setter — reads big files via FileSystem. */
+  const pickDocumentInto = (setter: (f: PickedFile) => void, pdfOnly = false) => async () => {
     setError('');
     // base64 is NOT requested from the picker: it loads the whole file into
     // memory and silently returns undefined on large PDFs. Read via
     // expo-file-system instead — same result, works for big files.
     const res = await DocumentPicker.getDocumentAsync({
-      type: ['application/pdf', 'image/*', 'text/plain',
+      type: pdfOnly ? ['application/pdf'] : ['application/pdf', 'image/*', 'text/plain',
         'application/msword',
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
       copyToCacheDirectory: true,
@@ -270,10 +312,16 @@ export function AiGenerateSheet({ subject, onQuestions, onClose }: Props) {
       }
     }
     if (!base64) return setError('تعذر قراءة الملف. جرب ملفاً أصغر.');
-    setPageFrom('');
-    setPageTo('');
-    setFile({ name: a.name || 'file', mimeType: a.mimeType || 'application/pdf', base64 });
+    setter({ name: a.name || 'file', mimeType: a.mimeType || 'application/pdf', base64 });
   };
+
+  const pickLessonImage = pickImageInto(setLessonFile, 'lesson.jpg');
+  const pickLessonPdf = pickDocumentInto((f) => { setPageFrom(''); setPageTo(''); setLessonFile(f); }, true);
+  const pickSampleImage = pickImageInto(setSampleFile, 'sample.jpg');
+  const pickSampleDocument = pickDocumentInto(setSampleFile);
+
+  const pickDocument = pickDocumentInto((f) => { setPageFrom(''); setPageTo(''); setFile(f); });
+  const lessonIsPdf = !!lessonFile && (lessonFile.mimeType === 'application/pdf' || /\.pdf$/i.test(lessonFile.name));
 
   const pickImage = async () => {
     setError('');
@@ -346,6 +394,15 @@ export function AiGenerateSheet({ subject, onQuestions, onClose }: Props) {
             ))}
           </View>
 
+          <Text style={styles.fieldLabel}>لغة الأسئلة</Text>
+          <View style={styles.diffRow}>
+            {QUESTION_LANGS.map((l) => (
+              <Pressable key={l.key} onPress={() => setLang(l.key)} style={[styles.modeChip, lang === l.key && styles.modeChipOn]}>
+                <Text style={[styles.modeText, lang === l.key && styles.modeTextOn]}>{l.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+
           <Text style={styles.fieldLabel}>عدد الأسئلة حسب النوع</Text>
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
@@ -366,16 +423,38 @@ export function AiGenerateSheet({ subject, onQuestions, onClose }: Props) {
             multiline
             placeholder="الصق هنا مثالاً أو أكثر من أسئلة بأسلوبك وسيقلّد الذكاء أسلوبها"
           />
-
-          <Text style={styles.fieldLabel}>صورة الدرس (اختياري)</Text>
-          <View style={styles.row}>
-            <Button title="📷 تصوير الدرس" variant="secondary" onPress={() => pickLessonImage(true)} style={{ flex: 1 }} />
-            <Button title="🖼 من المعرض" variant="secondary" onPress={() => pickLessonImage(false)} style={{ flex: 1 }} />
+          <View style={styles.miniRow}>
+            <Pressable onPress={() => pickSampleImage(true)} style={styles.miniBtn}><Text style={styles.miniBtnText}>📷 تصوير عينة</Text></Pressable>
+            <Pressable onPress={() => pickSampleImage(false)} style={styles.miniBtn}><Text style={styles.miniBtnText}>🖼 صورة عينة</Text></Pressable>
+            <Pressable onPress={pickSampleDocument} style={styles.miniBtn}><Text style={styles.miniBtnText}>📄 ملف عينة</Text></Pressable>
           </View>
-          {lessonImage ? (
+          {sampleFile ? (
             <View style={styles.fileBox}>
-              <Text style={typography.body} numberOfLines={1}>🖼 {lessonImage.name}</Text>
-              <Pressable onPress={() => setLessonImage(null)}><Text style={styles.removeFile}>إزالة</Text></Pressable>
+              <Text style={typography.body} numberOfLines={1}>📋 {sampleFile.name}</Text>
+              <Pressable onPress={() => setSampleFile(null)}><Text style={styles.removeFile}>إزالة</Text></Pressable>
+            </View>
+          ) : null}
+
+          <Text style={styles.fieldLabel}>ملف / صورة الدرس (اختياري)</Text>
+          <View style={styles.miniRow}>
+            <Pressable onPress={() => pickLessonImage(true)} style={styles.miniBtn}><Text style={styles.miniBtnText}>📷 تصوير الدرس</Text></Pressable>
+            <Pressable onPress={() => pickLessonImage(false)} style={styles.miniBtn}><Text style={styles.miniBtnText}>🖼 من المعرض</Text></Pressable>
+            <Pressable onPress={pickLessonPdf} style={styles.miniBtn}><Text style={styles.miniBtnText}>📄 ملف PDF</Text></Pressable>
+          </View>
+          {lessonFile ? (
+            <View style={styles.fileBox}>
+              <Text style={typography.body} numberOfLines={1}>{lessonIsPdf ? '📕' : '🖼'} {lessonFile.name}</Text>
+              <Pressable onPress={() => setLessonFile(null)}><Text style={styles.removeFile}>إزالة</Text></Pressable>
+            </View>
+          ) : null}
+          {lessonIsPdf ? (
+            <View style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Input label="من صفحة (اختياري)" value={pageFrom} onChangeText={setPageFrom} keyboardType="numeric" placeholder="1" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Input label="إلى صفحة (اختياري)" value={pageTo} onChangeText={setPageTo} keyboardType="numeric" placeholder="الأخيرة" />
+              </View>
             </View>
           ) : null}
 
@@ -430,6 +509,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10 },
   fieldLabel: { fontSize: 13, fontWeight: '700', color: colors.textSecondary, textAlign: 'right', writingDirection: 'rtl', marginTop: 8, marginBottom: 6 },
   diffRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
+  miniRow: { flexDirection: 'row-reverse', gap: 8, marginBottom: 8 },
+  miniBtn: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingVertical: 9, alignItems: 'center', backgroundColor: colors.surface },
+  miniBtnText: { fontSize: 12, fontWeight: '700', color: colors.primary },
   error: { color: colors.danger, textAlign: 'right', writingDirection: 'rtl', marginBottom: 10 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 12 },
   fileBox: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.primarySoft, borderRadius: radius.md, padding: 10, marginTop: 10 },

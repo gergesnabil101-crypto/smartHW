@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { collection, onSnapshot } from 'firebase/firestore';
@@ -18,7 +18,7 @@ import { LIMITS } from '../../config';
 import type { Quiz } from '../../types';
 import { colors, radius, typography } from '../../theme';
 
-interface Notif { id: string; title: string; message: string; targetType?: string; targetValue?: string; created_at?: string }
+interface Notif { id: string; title: string; message: string; targetType?: string; targetValue?: string; created_at?: string; image?: string; link?: string }
 
 type Phase = 'intro' | 'quiz' | 'done';
 
@@ -36,6 +36,7 @@ export default function TakeQuizScreen() {
   const [parentPhone, setParentPhone] = useState('');
   const [studentPhone, setStudentPhone] = useState('');
   const [studentCode, setStudentCode] = useState('');
+  const [customAnswers, setCustomAnswers] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
 
   // Attempt state
@@ -157,11 +158,28 @@ export default function TakeQuizScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  const fieldMode = (key: 'center_name' | 'parent_phone' | 'student_phone') =>
+    (quiz?.fields_config?.[key]) || 'optional';
+
   const start = async () => {
     setFormError('');
     if (!quiz) return;
     if (!studentName.trim() || studentName.trim().length > LIMITS.studentNameMax) {
       return setFormError('أدخل اسم الطالب كاملاً.');
+    }
+    if (fieldMode('center_name') === 'required' && !centerName.trim()) {
+      return setFormError('أدخل اسم السنتر / المجموعة — الحقل إلزامي.');
+    }
+    if (fieldMode('parent_phone') === 'required' && !parentPhone.trim()) {
+      return setFormError('أدخل رقم ولي الأمر — الحقل إلزامي.');
+    }
+    if (fieldMode('student_phone') === 'required' && !studentPhone.trim()) {
+      return setFormError('أدخل رقم الطالب — الحقل إلزامي.');
+    }
+    for (const cf of quiz.custom_fields || []) {
+      if (cf.required && !(customAnswers[cf.id] || '').trim()) {
+        return setFormError(`أدخل «${cf.label || 'الحقل المطلوب'}» — الحقل إلزامي.`);
+      }
     }
     try {
       setSubmitting(true);
@@ -214,6 +232,9 @@ export default function TakeQuizScreen() {
         student_phone: studentPhone.trim(),
         student_code: studentCode.trim() || undefined,
         student_answers: answers,
+        custom_answers: (quiz.custom_fields || []).length
+          ? Object.fromEntries((quiz.custom_fields || []).map((cf) => [cf.label || cf.id, (customAnswers[cf.id] || '').trim()]))
+          : undefined,
         attemptToken: attemptToken || undefined,
         time_spent_seconds: Math.floor((Date.now() - startTimeRef.current) / 1000),
         left_app_count: leftAppRef.current,
@@ -373,6 +394,12 @@ export default function TakeQuizScreen() {
                   </Pressable>
                 </View>
                 <Text style={styles.notifMsg}>{n.message}</Text>
+                {n.image ? <Image source={{ uri: n.image }} style={styles.notifImage} resizeMode="cover" /> : null}
+                {n.link ? (
+                  <Pressable onPress={() => Linking.openURL(n.link!).catch(() => {})} hitSlop={4}>
+                    <Text style={styles.notifLink}>🔗 فتح الرابط المرفق</Text>
+                  </Pressable>
+                ) : null}
                 <Text style={styles.notifMeta}>إشعار من إدارة المنصة{n.created_at ? ` • ${new Date(n.created_at).toLocaleDateString('ar-EG')}` : ''}</Text>
               </View>
             ))}
@@ -386,7 +413,7 @@ export default function TakeQuizScreen() {
 
         <Card style={{ marginTop: 16 }}>
           <Input label="اسم الطالب" value={studentName} onChangeText={setStudentName} maxLength={LIMITS.studentNameMax} />
-          {Array.isArray(quiz.teacher_groups) && quiz.teacher_groups.length > 0 ? (
+          {fieldMode('center_name') !== 'hidden' && Array.isArray(quiz.teacher_groups) && quiz.teacher_groups.length > 0 ? (
             <View style={{ marginBottom: 10 }}>
               <Text style={typography.label}>اختر مجموعتك / ميعادك</Text>
               <View style={styles.groupsRow}>
@@ -401,14 +428,29 @@ export default function TakeQuizScreen() {
               </View>
             </View>
           ) : null}
-          <Input
-            label={Array.isArray(quiz.teacher_groups) && quiz.teacher_groups.length > 0 ? 'أو اكتب مجموعة أخرى (اختياري)' : 'اسم السنتر / المجموعة (اختياري)'}
-            value={centerName}
-            onChangeText={setCenterName}
-            maxLength={LIMITS.centerNameMax}
-          />
-          <Input label="رقم ولي الأمر (اختياري)" value={parentPhone} onChangeText={setParentPhone} keyboardType="phone-pad" maxLength={LIMITS.phoneMax} />
-          <Input label="رقم الطالب (اختياري)" value={studentPhone} onChangeText={setStudentPhone} keyboardType="phone-pad" maxLength={LIMITS.phoneMax} />
+          {fieldMode('center_name') !== 'hidden' ? (
+            <Input
+              label={`${Array.isArray(quiz.teacher_groups) && quiz.teacher_groups.length > 0 ? 'أو اكتب مجموعة أخرى' : 'اسم السنتر / المجموعة'}${fieldMode('center_name') === 'required' ? '' : ' (اختياري)'}`}
+              value={centerName}
+              onChangeText={setCenterName}
+              maxLength={LIMITS.centerNameMax}
+            />
+          ) : null}
+          {fieldMode('parent_phone') !== 'hidden' ? (
+            <Input label={`رقم ولي الأمر${fieldMode('parent_phone') === 'required' ? '' : ' (اختياري)'}`} value={parentPhone} onChangeText={setParentPhone} keyboardType="phone-pad" maxLength={LIMITS.phoneMax} />
+          ) : null}
+          {fieldMode('student_phone') !== 'hidden' ? (
+            <Input label={`رقم الطالب${fieldMode('student_phone') === 'required' ? '' : ' (اختياري)'}`} value={studentPhone} onChangeText={setStudentPhone} keyboardType="phone-pad" maxLength={LIMITS.phoneMax} />
+          ) : null}
+          {(quiz.custom_fields || []).filter((cf) => cf.label.trim()).map((cf) => (
+            <Input
+              key={cf.id}
+              label={`${cf.label}${cf.required ? '' : ' (اختياري)'}`}
+              value={customAnswers[cf.id] || ''}
+              onChangeText={(t) => setCustomAnswers((prev) => ({ ...prev, [cf.id]: t }))}
+              maxLength={300}
+            />
+          ))}
           {quiz.require_student_code ? (
             <Input label="كود الطالب" value={studentCode} onChangeText={setStudentCode} autoCapitalize="characters" />
           ) : null}
@@ -458,6 +500,8 @@ const styles = StyleSheet.create({
   notifTitle: { color: '#fff', fontWeight: '800', fontSize: 14, textAlign: 'right' },
   notifMsg: { color: '#fef3c7', fontSize: 12, lineHeight: 20, textAlign: 'right', writingDirection: 'rtl', marginTop: 4 },
   notifMeta: { color: '#fde68a', fontSize: 10, textAlign: 'right', marginTop: 6 },
+  notifImage: { width: '100%', height: 130, borderRadius: radius.sm, marginTop: 8 },
+  notifLink: { color: '#fff', fontWeight: '800', fontSize: 12, textAlign: 'right', marginTop: 8, textDecorationLine: 'underline' },
   notifClose: { color: '#fff', fontWeight: '800', fontSize: 14, paddingHorizontal: 6 },
   cheatWarn: { textAlign: 'center', fontSize: 12, fontWeight: '700', color: colors.danger, marginTop: 4 },
   groupsRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginTop: 6 },

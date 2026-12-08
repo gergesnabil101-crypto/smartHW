@@ -2736,8 +2736,20 @@ async function startServer() {
 - يُمنع منعاً باتاً إعطاء صفر (0) لأي إجابة تتضمن أي جزء أو فكرة صحيحة! الصفر فقط لإجابة خاطئة كلياً أو فارغة أو خارج الموضوع.
 - اذكر في "feedback" وفي "steps" بدقة أي أجزاء أخذ الطالب درجتها وأيها خُصم، ولا تترك أي خصم مبهماً.`;
 
+    // French (or other non-English Latin-script languages) must be graded in their own
+    // language — the default English path intentionally writes Arabic feedback for
+    // Egyptian language-school science content, so only override when clearly non-English.
+    const frenchAccents = ((question || '') + ' ' + (modelAnswer || '')).match(/[éèêëàâäçîïôöùûüÿœÉÈÊËÀÂÄÇÎÏÔÖÙÛÜŸŒ]/g) || [];
+    const frenchWords = ((question || '') + ' ' + (modelAnswer || '')).match(/\b(le|la|les|des|une|est|sont|dans|pour|avec|sur|être|avoir|aux|cette|dont|où|quelle|quelles|quel|est-ce)\b/gi) || [];
+    const isClearlyNonEnglish = frenchAccents.length >= 2 || frenchWords.length >= 3;
+    const languageRuleEn = isClearlyNonEnglish ? `
+🌐 MANDATORY LANGUAGE RULE (highest priority — overrides every other language instruction in this prompt):
+- Write ALL "feedback", "steps[].description", and "correctExample" text in the EXACT same language the question and model answer are written in (e.g. French content → French feedback).
+- Scientific/chemical/physics notation and formulas stay in their standard international form regardless of language.` : '';
+
     if (isEnglish) {
       return `You are an expert, fair, and pedagogically sound academic examiner. Grade the student's answer against the model answer with high precision, fairness, and deep understanding.
+${languageRuleEn}
 ${proDirective}
 ${symbolFidelityEn}
 Question: ${question || 'Question / Problem'}
@@ -6795,26 +6807,28 @@ ${reqPoints ? `عدد النقاط المطلوبة للإجابة: ${reqPoints}
 
           let correctExampleText = '';
           const correctIdx = Number(q.correctOptionIndex);
-          if (q.type === 'true-false') {
+          // Prefer the question's own option labels — carries the question's language
+          // (صح/خطأ, True/False, Vrai/Faux…) instead of hardcoding Arabic/English.
+          if (Array.isArray(q.options) && q.options[correctIdx] !== undefined) {
+            correctExampleText = q.options[correctIdx];
+          } else if (q.type === 'true-false') {
             if (isEnglishQ) {
               correctExampleText = correctIdx === 1 ? 'False' : 'True';
             } else {
               correctExampleText = correctIdx === 1 ? 'خطأ' : 'صح';
             }
-          } else if (Array.isArray(q.options) && q.options[correctIdx] !== undefined) {
-            correctExampleText = q.options[correctIdx];
           }
 
           let studentAnswerText = isEnglishQ ? 'Unanswered' : 'لم يجب';
           if (hasAnswered) {
-            if (q.type === 'true-false') {
+            if (Array.isArray(q.options) && q.options[studentChoice] !== undefined) {
+              studentAnswerText = q.options[studentChoice];
+            } else if (q.type === 'true-false') {
               if (isEnglishQ) {
                 studentAnswerText = Number(studentChoice) === 1 ? 'False' : 'True';
               } else {
                 studentAnswerText = Number(studentChoice) === 1 ? 'خطأ' : 'صح';
               }
-            } else if (Array.isArray(q.options) && q.options[studentChoice] !== undefined) {
-              studentAnswerText = q.options[studentChoice];
             } else {
               studentAnswerText = String(studentChoice);
             }
@@ -6850,6 +6864,17 @@ ${reqPoints ? `عدد النقاط المطلوبة للإجابة: ${reqPoints}
         student_phone: req.body.student_phone || '',
         student_email: req.body.student_email || '',
         student_code: (req.body.student_code || '').toString().trim().toUpperCase(),
+        // Teacher-defined custom intro fields — sanitized pass-through
+        custom_answers: (() => {
+          const ca = req.body.custom_answers;
+          if (!ca || typeof ca !== 'object' || Array.isArray(ca)) return undefined;
+          const clean: Record<string, string> = {};
+          for (const [k, v] of Object.entries(ca).slice(0, 20)) {
+            const key = String(k).slice(0, 100).trim();
+            if (key) clean[key] = String(v ?? '').slice(0, 500);
+          }
+          return Object.keys(clean).length ? clean : undefined;
+        })(),
         score: safeScore,
         total: safeTotal,
         feedback: JSON.stringify(feedbackMap),

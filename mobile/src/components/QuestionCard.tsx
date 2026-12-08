@@ -56,9 +56,11 @@ interface Props {
 /** Renders one question with its answer input (MCQ, true/false, or essay). */
 export function QuestionCard({ question, index, value, onChange, disabled }: Props) {
   const type = question.type || 'multiple-choice';
+  // True/false: prefer the question's own labels — they carry the question's
+  // language (صح/خطأ, True/False, Vrai/Faux…). Fall back to Arabic defaults.
   const options: string[] =
     type === 'true-false'
-      ? ['صح', 'خطأ']
+      ? (Array.isArray(question.options) && question.options.length >= 2 ? question.options : ['صح', 'خطأ'])
       : question.options || [];
 
   const pts = Number(question.points) || 1;

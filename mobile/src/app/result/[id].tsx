@@ -157,6 +157,11 @@ export default function ResultDetailScreen() {
           {result.center_name ? `السنتر: ${result.center_name} • ` : ''}
           الدرجة الحالية: {totalScore} / {result.total}
         </Text>
+        {result.custom_answers && typeof result.custom_answers === 'object'
+          ? Object.entries(result.custom_answers).filter(([, v]) => String(v || '').trim()).map(([k, v]) => (
+            <Text key={k} style={typography.caption}>{k}: {String(v)}</Text>
+          ))
+          : null}
         {result.reviewed_and_sent ? <Text style={styles.reviewedTag}>✓ تمت المراجعة</Text> : null}
       </Card>
 

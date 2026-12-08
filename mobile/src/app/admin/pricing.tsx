@@ -8,7 +8,7 @@ import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { Loading, ErrorState } from '../../components/Feedback';
 import { getPricing, adminUpdatePricing, PricingConfig } from '../../lib/services';
-import { PLANS, CURRENCIES } from '../../lib/plans';
+import { CURRENCIES } from '../../lib/plans';
 import { useAuth, isAdminUser } from '../../store/AuthContext';
 import { colors, typography } from '../../theme';
 
@@ -23,7 +23,6 @@ export default function AdminPricingScreen() {
   const [proMult, setProMult] = useState('6');
   const [flashPrice, setFlashPrice] = useState('200');
   const [proPrice, setProPrice] = useState('250');
-  const [planPrices, setPlanPrices] = useState<Record<string, { monthly: string; yearly: string }>>({});
   const [currency, setCurrency] = useState('EGP');
   const [currencyLabel, setCurrencyLabel] = useState('ج.م');
   const [flashModel, setFlashModel] = useState('gemini-3.8-flash');
@@ -44,12 +43,6 @@ export default function AdminPricingScreen() {
       if (cfg.flash_model) setFlashModel(String(cfg.flash_model));
       if (cfg.pro_model) setProModel(String(cfg.pro_model));
       if (cfg.image_model) setImageModel(String(cfg.image_model));
-      const pp: Record<string, { monthly: string; yearly: string }> = {};
-      for (const p of PLANS) {
-        const o = cfg.plan_prices?.[p.id];
-        pp[p.id] = { monthly: String(o?.monthly ?? p.monthlyPrice), yearly: String(o?.yearly ?? p.yearlyPrice) };
-      }
-      setPlanPrices(pp);
     } catch (e: any) {
       setError(e?.message || 'تعذر تحميل إعدادات التسعير.');
     } finally {
@@ -73,12 +66,6 @@ export default function AdminPricingScreen() {
     if (!modelOk(fModel) || !modelOk(pModel) || !modelOk(iModel)) {
       return Alert.alert('قيمة غير صالحة', 'اسم النموذج يجب أن يكون معرّف Gemini صحيحاً (مثل gemini-3.8-flash).');
     }
-    const prices: Record<string, { monthly?: number; yearly?: number }> = {};
-    for (const [id, v] of Object.entries(planPrices)) {
-      const m = num(v.monthly); const y = num(v.yearly);
-      if (!m || !y) return Alert.alert('قيمة غير صالحة', `راجع أسعار الباقة: ${id}`);
-      prices[id] = { monthly: m, yearly: y };
-    }
     setSaving(true);
     try {
       await adminUpdatePricing({
@@ -86,7 +73,6 @@ export default function AdminPricingScreen() {
         pro_output_multiplier: pm,
         flash_price_per_million: fp,
         pro_price_per_million: pp,
-        plan_prices: prices,
         currency,
         currency_label: currencyLabel.trim() || CURRENCIES[currency] || currency,
         flash_model: fModel,
@@ -158,28 +144,10 @@ export default function AdminPricingScreen() {
             <Input label="سعر مليون توكن — برو" value={proPrice} onChangeText={setProPrice} keyboardType="decimal-pad" />
           </Card>
           <Card>
-            <Text style={typography.h3}>📦 أسعار الباقات (شهري / سنوي)</Text>
-            {PLANS.map((p) => (
-              <View key={p.id} style={styles.planRow}>
-                <Text style={styles.planName} numberOfLines={1}>{p.name}</Text>
-                <View style={styles.planInputs}>
-                  <Input
-                    label="شهري"
-                    value={planPrices[p.id]?.monthly ?? String(p.monthlyPrice)}
-                    onChangeText={(t) => setPlanPrices((s) => ({ ...s, [p.id]: { ...(s[p.id] || { yearly: String(p.yearlyPrice) }), monthly: t } }))}
-                    keyboardType="decimal-pad"
-                    style={styles.planInput}
-                  />
-                  <Input
-                    label="سنوي"
-                    value={planPrices[p.id]?.yearly ?? String(p.yearlyPrice)}
-                    onChangeText={(t) => setPlanPrices((s) => ({ ...s, [p.id]: { ...(s[p.id] || { monthly: String(p.monthlyPrice) }), yearly: t } }))}
-                    keyboardType="decimal-pad"
-                    style={styles.planInput}
-                  />
-                </View>
-              </View>
-            ))}
+            <Text style={typography.h3}>📦 أسعار الباقات</Text>
+            <Text style={[typography.caption, { textAlign: 'right' }]}>
+              أسعار الباقات الشهرية والسنوية تُشتق تلقائياً من سعر المليون توكن (السنوي = الشهري × 10 — أي خصم شهرين) وتُدار فعلياً من Play Console. لا حاجة لتعديلها هنا.
+            </Text>
           </Card>
           <Button title={saving ? 'جاري الحفظ...' : '💾 حفظ إعدادات التسعير'} onPress={save} loading={saving} />
         </>
@@ -190,10 +158,6 @@ export default function AdminPricingScreen() {
 
 const styles = StyleSheet.create({
   hint: { marginBottom: 12, writingDirection: 'rtl', textAlign: 'right' },
-  planRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, marginTop: 10 },
-  planName: { ...typography.label, marginBottom: 4 },
-  planInputs: { flexDirection: 'row-reverse', gap: 10 },
-  planInput: { flex: 1 },
   curRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
   curChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   curChipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
