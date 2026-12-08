@@ -114,6 +114,8 @@ const QUESTION_LANGS = [
   { key: 'ar' as const, label: 'العربية', tf: '["صح","خطأ"]', instr: 'اكتب كل الأسئلة والخيارات والإجابات النموذجية باللغة العربية.' },
   { key: 'en' as const, label: 'English', tf: '["True","False"]', instr: 'Write ALL questions, options, and model answers in English.' },
   { key: 'fr' as const, label: 'Français', tf: '["Vrai","Faux"]', instr: 'Rédige TOUTES les questions, options et réponses modèles en français.' },
+  { key: 'el' as const, label: 'Ελληνικά', tf: '["Σωστό","Λάθος"]', instr: 'Γράψε ΟΛΕΣ τις ερωτήσεις, τις επιλογές και τις πρότυπες απαντήσεις στα ελληνικά.' },
+  { key: 'cop' as const, label: 'قبطي', tf: '["Ⲙⲉ","Ϭⲟⲗ"]', instr: 'Write ALL questions, options, and model answers in Coptic, using authentic Coptic script and vocabulary.' },
 ];
 type QuestionLang = (typeof QUESTION_LANGS)[number]['key'];
 

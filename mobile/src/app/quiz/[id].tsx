@@ -246,6 +246,7 @@ export default function QuizEditorScreen() {
                   ['center_name', 'اسم السنتر / المجموعة'],
                   ['parent_phone', 'رقم ولي الأمر'],
                   ['student_phone', 'رقم الطالب'],
+                  ['grade_level', 'المرحلة الدراسية'],
                 ] as const).map(([key, label]) => {
                   const mode = quiz.fields_config?.[key] || 'optional';
                   return (

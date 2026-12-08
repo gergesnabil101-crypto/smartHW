@@ -2741,13 +2741,17 @@ async function startServer() {
     // Egyptian language-school science content, so only override when clearly non-English.
     const frenchAccents = ((question || '') + ' ' + (modelAnswer || '')).match(/[éèêëàâäçîïôöùûüÿœÉÈÊËÀÂÄÇÎÏÔÖÙÛÜŸŒ]/g) || [];
     const frenchWords = ((question || '') + ' ' + (modelAnswer || '')).match(/\b(le|la|les|des|une|est|sont|dans|pour|avec|sur|être|avoir|aux|cette|dont|où|quelle|quelles|quel|est-ce)\b/gi) || [];
-    const isClearlyNonEnglish = frenchAccents.length >= 2 || frenchWords.length >= 3;
+    const greekCopticText = (question || '') + ' ' + (modelAnswer || '');
+    const greekCopticChars = greekCopticText.match(/[Ͱ-Ͽἀ-῿Ⲁ-⳿]/g) || [];
+    const arabicCharsQc = greekCopticText.match(/[؀-ۿ]/g) || [];
+    const isGreekCoptic = greekCopticChars.length >= 8 && greekCopticChars.length > arabicCharsQc.length;
+    const isClearlyNonEnglish = frenchAccents.length >= 2 || frenchWords.length >= 3 || isGreekCoptic;
     const languageRuleEn = isClearlyNonEnglish ? `
 🌐 MANDATORY LANGUAGE RULE (highest priority — overrides every other language instruction in this prompt):
 - Write ALL "feedback", "steps[].description", and "correctExample" text in the EXACT same language the question and model answer are written in (e.g. French content → French feedback).
 - Scientific/chemical/physics notation and formulas stay in their standard international form regardless of language.` : '';
 
-    if (isEnglish) {
+    if (isEnglish || isGreekCoptic) {
       return `You are an expert, fair, and pedagogically sound academic examiner. Grade the student's answer against the model answer with high precision, fairness, and deep understanding.
 ${languageRuleEn}
 ${proDirective}
@@ -6863,6 +6867,7 @@ ${reqPoints ? `عدد النقاط المطلوبة للإجابة: ${reqPoints}
         parent_phone: cleanPhone || parent_phone || '',
         student_phone: req.body.student_phone || '',
         student_email: req.body.student_email || '',
+        student_grade: (req.body.grade_level || '').toString().trim().slice(0, 100),
         student_code: (req.body.student_code || '').toString().trim().toUpperCase(),
         // Teacher-defined custom intro fields — sanitized pass-through
         custom_answers: (() => {

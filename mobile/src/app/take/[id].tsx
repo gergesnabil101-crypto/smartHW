@@ -35,6 +35,7 @@ export default function TakeQuizScreen() {
   const [centerName, setCenterName] = useState('');
   const [parentPhone, setParentPhone] = useState('');
   const [studentPhone, setStudentPhone] = useState('');
+  const [gradeLevel, setGradeLevel] = useState('');
   const [studentCode, setStudentCode] = useState('');
   const [customAnswers, setCustomAnswers] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
@@ -158,7 +159,7 @@ export default function TakeQuizScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
-  const fieldMode = (key: 'center_name' | 'parent_phone' | 'student_phone') =>
+  const fieldMode = (key: 'center_name' | 'parent_phone' | 'student_phone' | 'grade_level') =>
     (quiz?.fields_config?.[key]) || 'optional';
 
   const start = async () => {
@@ -175,6 +176,9 @@ export default function TakeQuizScreen() {
     }
     if (fieldMode('student_phone') === 'required' && !studentPhone.trim()) {
       return setFormError('أدخل رقم الطالب — الحقل إلزامي.');
+    }
+    if (fieldMode('grade_level') === 'required' && !gradeLevel.trim()) {
+      return setFormError('أدخل المرحلة الدراسية — الحقل إلزامي.');
     }
     for (const cf of quiz.custom_fields || []) {
       if (cf.required && !(customAnswers[cf.id] || '').trim()) {
@@ -230,6 +234,7 @@ export default function TakeQuizScreen() {
         center_name: centerName.trim(),
         parent_phone: parentPhone.trim(),
         student_phone: studentPhone.trim(),
+        grade_level: gradeLevel.trim(),
         student_code: studentCode.trim() || undefined,
         student_answers: answers,
         custom_answers: (quiz.custom_fields || []).length
@@ -435,6 +440,9 @@ export default function TakeQuizScreen() {
               onChangeText={setCenterName}
               maxLength={LIMITS.centerNameMax}
             />
+          ) : null}
+          {fieldMode('grade_level') !== 'hidden' ? (
+            <Input label={`المرحلة الدراسية${fieldMode('grade_level') === 'required' ? '' : ' (اختياري)'}`} value={gradeLevel} onChangeText={setGradeLevel} maxLength={100} />
           ) : null}
           {fieldMode('parent_phone') !== 'hidden' ? (
             <Input label={`رقم ولي الأمر${fieldMode('parent_phone') === 'required' ? '' : ' (اختياري)'}`} value={parentPhone} onChangeText={setParentPhone} keyboardType="phone-pad" maxLength={LIMITS.phoneMax} />

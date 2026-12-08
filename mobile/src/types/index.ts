@@ -36,6 +36,7 @@ export interface StudentFieldsConfig {
   center_name?: FieldMode;
   parent_phone?: FieldMode;
   student_phone?: FieldMode;
+  grade_level?: FieldMode;
 }
 
 /** Teacher-defined extra info field asked on the quiz intro form. */

@@ -60,6 +60,7 @@ export const submitQuiz = (
     center_name?: string;
     parent_phone?: string;
     student_phone?: string;
+    grade_level?: string;
     student_code?: string;
     student_answers: Record<string, unknown>;
     custom_answers?: Record<string, string>;
