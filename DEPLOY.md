@@ -56,7 +56,7 @@ ENFORCE_APP_CHECK=false
 من مجلد المشروع:
 
 ```bash
-gcloud run deploy mosahah-api --source . --region europe-west1 --allow-unauthenticated --port 8080 --memory 1Gi --timeout 300 --set-env-file .env.production
+gcloud run deploy mosahah-api --source . --region europe-west1 --allow-unauthenticated --port 8080 --memory 1Gi --timeout 300 --env-vars-file .env.deploy.yaml
 ```
 
 - `--source .` يبني الـ Dockerfile الموجود تلقائياً على Cloud Build
